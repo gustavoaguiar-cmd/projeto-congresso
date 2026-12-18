@@ -21,3 +21,13 @@ def test_converter_para_parquet(tmp_path: Path):
 
     assert linhas == 2
     assert colunas == ["idVotacao", "voto"]
+
+
+def test_proxima_pagina():
+    from coleta.camara import proxima_pagina
+
+    # Com link "next": devolve o endereço da próxima página.
+    com_next = {"links": [{"rel": "self", "href": "a"}, {"rel": "next", "href": "b"}]}
+    assert proxima_pagina(com_next) == "b"
+    # Na última página não há "next": devolve None e o while para.
+    assert proxima_pagina({"links": [{"rel": "self", "href": "a"}]}) is None

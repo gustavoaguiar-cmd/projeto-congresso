@@ -1,29 +1,41 @@
-"""Coletor da Câmara: votações nominais, votos e orientações de bancada.
+"""Coletor da Câmara dos Deputados.
 
-Em vez de chamar a API página por página (milhares de requisições), usamos
-os arquivos anuais que a Câmara publica prontos, um por tema e por ano.
-Cada arquivo CSV é baixado e convertido para Parquet.
+Dois tipos de coleta:
+
+1. votacoes: arquivos anuais prontos (votações, votos, orientações e a
+   ligação votação-proposição). Um download por tema e por ano.
+2. deputados: quem exerceu mandato em cada legislatura, pela API, página
+   por página. Serve para contar quantos mandatos cada deputado já teve.
 
 Como rodar:
-    uv run python -m coleta.camara --anos 2025 2026
+    uv run python -m coleta.camara votacoes --anos 2025 2026
+    uv run python -m coleta.camara deputados --desde 47
 """
 
 import argparse
+import json
+import sys
 from pathlib import Path
 
 import duckdb
 import httpx
 from tenacity import retry, stop_after_attempt, wait_exponential
 
-# Endereço dos arquivos anuais. {tema} e {ano} são preenchidos depois.
 URL_ARQUIVO = "https://dadosabertos.camara.leg.br/arquivos/{tema}/csv/{tema}-{ano}.csv"
+URL_API = "https://dadosabertos.camara.leg.br/api/v2"
 
-# Os três temas que precisamos, com o nome que a Câmara usa nos arquivos.
-TEMAS = ["votacoes", "votacoesVotos", "votacoesOrientacoes"]
+# votacoesProposicoes liga cada votação ao projeto (PL, PEC, MPV, REQ...) votado.
+TEMAS = ["votacoes", "votacoesVotos", "votacoesOrientacoes", "votacoesProposicoes"]
 
-# Onde os arquivos ficam no computador. data/ está no .gitignore.
 PASTA_CSV = Path("data/raw/camara")
 PASTA_PARQUET = Path("data/parquet/camara")
+
+# Tempo para abrir a conexão (connect) separado do tempo para receber os dados.
+# Um servidor fora do ar falha rápido; um arquivo grande ainda tem tempo de chegar.
+TEMPO = httpx.Timeout(120, connect=20)
+
+# Até 5 tentativas, esperando 5s, 10s, 20s, 40s entre elas.
+REPETIR = retry(stop=stop_after_attempt(5), wait=wait_exponential(multiplier=5, max=120), reraise=True)
 
 
 def montar_url(tema: str, ano: int) -> str:
@@ -31,54 +43,123 @@ def montar_url(tema: str, ano: int) -> str:
     return URL_ARQUIVO.format(tema=tema, ano=ano)
 
 
-# O decorador @retry envolve a função: se ela der erro, tenta de novo.
-# Até 4 tentativas, esperando 2s, 4s, 8s... entre elas (espera exponencial).
-@retry(stop=stop_after_attempt(4), wait=wait_exponential(multiplier=2, max=30), reraise=True)
+@REPETIR
 def baixar(cliente: httpx.Client, url: str, destino: Path) -> None:
     """Baixa um arquivo em pedaços, sem carregar tudo na memória de uma vez."""
     with cliente.stream("GET", url) as resposta:
         resposta.raise_for_status()
-        with destino.open("wb") as arquivo:  # "wb" = escrever em modo binário
+        with destino.open("wb") as arquivo:
             for pedaco in resposta.iter_bytes():
                 arquivo.write(pedaco)
 
 
 def converter_para_parquet(csv: Path, parquet: Path) -> tuple[int, list[str]]:
     """Lê o CSV com o DuckDB, grava em Parquet e devolve linhas e colunas."""
-    # Os arquivos da Câmara usam ponto e vírgula como separador.
     leitura = f"read_csv('{csv}', delim=';', header=true)"
     duckdb.sql(f"COPY (SELECT * FROM {leitura}) TO '{parquet}' (FORMAT parquet)")
-    # Lemos de volta o Parquet para conferir o que foi gravado.
-    # fetchall() devolve uma lista de linhas; [0][0] pega a 1ª coluna da 1ª linha.
     linhas = duckdb.sql(f"SELECT count(*) FROM '{parquet}'").fetchall()[0][0]
     colunas = [c[0] for c in duckdb.sql(f"DESCRIBE SELECT * FROM '{parquet}'").fetchall()]
     return linhas, colunas
 
 
-def coletar(anos: list[int]) -> None:
-    """Baixa e converte todos os temas para cada ano pedido."""
-    PASTA_CSV.mkdir(parents=True, exist_ok=True)  # cria a pasta se não existir
-    PASTA_PARQUET.mkdir(parents=True, exist_ok=True)
+def data_mais_recente(parquet: Path) -> str:
+    """Data da última votação do arquivo: mostra o atraso da fonte."""
+    return str(duckdb.sql(f"SELECT max(data) FROM '{parquet}'").fetchall()[0][0])
 
-    with httpx.Client(timeout=120, follow_redirects=True) as cliente:
+
+def coletar_votacoes(anos: list[int]) -> list[str]:
+    """Baixa e converte os temas de cada ano. Devolve a lista do que falhou."""
+    PASTA_CSV.mkdir(parents=True, exist_ok=True)
+    PASTA_PARQUET.mkdir(parents=True, exist_ok=True)
+    falhas = []
+
+    with httpx.Client(timeout=TEMPO, follow_redirects=True) as cliente:
         for ano in anos:
             for tema in TEMAS:
-                csv = PASTA_CSV / f"{tema}-{ano}.csv"  # a barra junta caminhos
-                parquet = PASTA_PARQUET / f"{tema}-{ano}.parquet"
+                nome = f"{tema}-{ano}"
+                csv = PASTA_CSV / f"{nome}.csv"
+                parquet = PASTA_PARQUET / f"{nome}.parquet"
+                # Um arquivo com problema não derruba os outros: anotamos e seguimos.
+                try:
+                    baixar(cliente, montar_url(tema, ano), csv)
+                    linhas, colunas = converter_para_parquet(csv, parquet)
+                except (httpx.HTTPError, duckdb.Error) as erro:
+                    print(f"{nome}: FALHOU. {type(erro).__name__}: {erro}")
+                    falhas.append(nome)
+                    continue  # pula para o próximo arquivo
 
-                baixar(cliente, montar_url(tema, ano), csv)
-                linhas, colunas = converter_para_parquet(csv, parquet)
-
-                print(f"{tema}-{ano}: {linhas:,} linhas".replace(",", "."))
+                print(f"{nome}: {linhas:,} linhas".replace(",", "."))
                 print(f"    colunas: {', '.join(colunas)}")
+                if tema == "votacoes":
+                    print(f"    votação mais recente: {data_mais_recente(parquet)}")
+    return falhas
+
+
+@REPETIR
+def pedir_json(cliente: httpx.Client, url: str, params: dict | None = None) -> dict:
+    """Faz um GET na API e devolve a resposta já convertida de JSON."""
+    resposta = cliente.get(url, params=params, headers={"Accept": "application/json"})
+    resposta.raise_for_status()
+    return resposta.json()
+
+
+def proxima_pagina(resposta: dict) -> str | None:
+    """A API indica a próxima página num link com rel='next'. Sem ele, acabou."""
+    for link in resposta.get("links", []):
+        if link["rel"] == "next":
+            return link["href"]
+    return None
+
+
+def coletar_deputados(desde: int, ate: int) -> list[str]:
+    """Lista quem exerceu mandato em cada legislatura, seguindo a paginação."""
+    PASTA_CSV.mkdir(parents=True, exist_ok=True)
+    PASTA_PARQUET.mkdir(parents=True, exist_ok=True)
+    bruto = PASTA_CSV / "deputados_legislaturas.jsonl"
+    total = 0
+
+    with httpx.Client(timeout=TEMPO, follow_redirects=True) as cliente, bruto.open("w") as saida:
+        for legislatura in range(desde, ate + 1):
+            url = f"{URL_API}/deputados"
+            params = {"idLegislatura": legislatura, "itens": 100, "ordem": "ASC", "ordenarPor": "nome"}
+            quantos = 0
+            while url:  # repete enquanto houver próxima página
+                resposta = pedir_json(cliente, url, params)
+                for deputado in resposta["dados"]:
+                    saida.write(json.dumps(deputado, ensure_ascii=False) + "\n")
+                    quantos += 1
+                url = proxima_pagina(resposta)
+                params = None  # o link "next" já traz os parâmetros no endereço
+            print(f"legislatura {legislatura}: {quantos} deputados")
+            total += quantos
+
+    parquet = PASTA_PARQUET / "deputados_legislaturas.parquet"
+    duckdb.sql(f"COPY (SELECT * FROM read_json('{bruto}')) TO '{parquet}' (FORMAT parquet)")
+    print(f"deputados_legislaturas: {total} linhas")
+    return []
 
 
 def main() -> None:
-    # argparse lê o que foi digitado depois do comando, como --anos 2025 2026.
-    parser = argparse.ArgumentParser(description="Coleta votações da Câmara.")
-    parser.add_argument("--anos", type=int, nargs="+", required=True, help="Ex.: 2025 2026")
+    parser = argparse.ArgumentParser(description="Coleta dados da Câmara.")
+    # Subcomandos: cada tipo de coleta tem os seus próprios argumentos.
+    sub = parser.add_subparsers(dest="comando", required=True)
+
+    p_vot = sub.add_parser("votacoes", help="arquivos anuais de votações")
+    p_vot.add_argument("--anos", type=int, nargs="+", required=True)
+
+    p_dep = sub.add_parser("deputados", help="deputados por legislatura (API)")
+    p_dep.add_argument("--desde", type=int, default=47, help="1ª legislatura (47 = 1983)")
+    p_dep.add_argument("--ate", type=int, default=57, help="última legislatura (57 = 2023-2027)")
+
     args = parser.parse_args()
-    coletar(args.anos)
+    if args.comando == "votacoes":
+        falhas = coletar_votacoes(args.anos)
+    else:
+        falhas = coletar_deputados(args.desde, args.ate)
+
+    if falhas:
+        print(f"\nArquivos com falha: {', '.join(falhas)}")
+        sys.exit(1)
 
 
 if __name__ == "__main__":
