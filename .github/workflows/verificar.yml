@@ -22,5 +22,8 @@ jobs:
       # 3. Instala as bibliotecas listadas no pyproject.toml / uv.lock.
       - run: uv sync
 
-      # 4. Roda o nosso script.
+      # 4. Roda os testes automatizados (não precisam de internet).
+      - run: uv run pytest
+
+      # 5. Roda o nosso script.
       - run: uv run python -m coleta.verificar

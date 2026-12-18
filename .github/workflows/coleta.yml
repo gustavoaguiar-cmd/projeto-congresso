@@ -1,0 +1,29 @@
+# Coleta das votações da Câmara. Roda quando você pedir (botão "Run workflow")
+# e guarda os arquivos Parquet como "artefato" para você baixar.
+
+name: Coletar Câmara
+
+on:
+  workflow_dispatch:
+    inputs:
+      anos:
+        description: "Anos separados por espaço"
+        default: "2025 2026"
+
+jobs:
+  coletar:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+      - run: uv sync
+
+      # O texto digitado no botão chega aqui em inputs.anos.
+      - run: uv run python -m coleta.camara --anos ${{ inputs.anos }}
+
+      # Guarda a pasta de Parquet por 30 dias, para download na página da execução.
+      - uses: actions/upload-artifact@v4
+        with:
+          name: camara-parquet
+          path: data/parquet/camara/
+          retention-days: 30
