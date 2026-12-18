@@ -1,0 +1,26 @@
+# Automação do GitHub Actions: roda a verificação das fontes num computador
+# do próprio GitHub, sem precisar do seu.
+
+name: Verificar fontes
+
+# Quando rodar:
+on:
+  push:                # a cada envio de código para o repositório
+    branches: [main]
+  workflow_dispatch:   # e quando você clicar em "Run workflow" na aba Actions
+
+jobs:
+  verificar:
+    runs-on: ubuntu-latest   # máquina Linux emprestada pelo GitHub
+    steps:
+      # 1. Copia o código do repositório para a máquina.
+      - uses: actions/checkout@v4
+
+      # 2. Instala o uv (e, com ele, o Python certo).
+      - uses: astral-sh/setup-uv@v6
+
+      # 3. Instala as bibliotecas listadas no pyproject.toml / uv.lock.
+      - run: uv sync
+
+      # 4. Roda o nosso script.
+      - run: uv run python -m coleta.verificar

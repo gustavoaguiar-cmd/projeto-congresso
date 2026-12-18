@@ -1,0 +1,22 @@
+# pyproject.toml: a "ficha técnica" do projeto Python.
+# O uv lê este arquivo para saber o nome do projeto, a versão do Python
+# e quais bibliotecas instalar.
+
+[project]
+name = "projeto-congresso"
+version = "0.1.0"
+description = "Emendas parlamentares x votações no Congresso Nacional"
+readme = "README.md"
+requires-python = ">=3.12"
+
+# Bibliotecas que o projeto usa para funcionar.
+dependencies = [
+    "httpx>=0.27",   # faz requisições HTTP (conversa com as APIs)
+]
+
+[dependency-groups]
+# Ferramentas usadas só durante o desenvolvimento, não para rodar a coleta.
+dev = [
+    "pytest>=8",     # roda os testes automatizados
+    "ruff>=0.6",     # confere o estilo e erros comuns no código
+]

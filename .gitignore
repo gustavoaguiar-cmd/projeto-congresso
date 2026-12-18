@@ -1,0 +1,24 @@
+# Arquivos que o Git deve IGNORAR (nunca vão para o GitHub).
+
+# --- Dados ---
+# Os dados brutos e tratados são grandes e mudam toda semana.
+# Eles serão publicados à parte (Hugging Face), não dentro do repositório.
+data/
+
+# --- Python ---
+# Cache que o Python gera ao executar o código. É recriado sozinho.
+__pycache__/
+*.pyc
+
+# Ambiente virtual criado pelo uv (as bibliotecas instaladas).
+# Quem clonar o projeto recria com `uv sync`.
+.venv/
+
+# --- Segredos ---
+# Arquivo onde ficam chaves de API no seu computador. NUNCA vai para o GitHub.
+.env
+
+# --- Sistema e editores ---
+.DS_Store
+.vscode/
+.idea/
