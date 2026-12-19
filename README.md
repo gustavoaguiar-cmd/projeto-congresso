@@ -20,19 +20,50 @@ se há associação entre pagamento de emendas e alinhamento ao governo.
 Requisito: [uv](https://docs.astral.sh/uv/) instalado.
 
 ```bash
-uv sync                          # instala as bibliotecas do projeto
-uv run python -m coleta.verificar  # confere se as fontes estão respondendo
+uv sync                                                # instala as bibliotecas
+uv run python -m coleta.verificar                      # confere se as fontes respondem
+uv run python -m coleta.camara votacoes --anos 2025 2026
+uv run python -m coleta.camara deputados
+uv run python -m coleta.camara lideres
+uv run python -m coleta.senado --anos 2025 2026
+uv run python -m transform.painel                      # tabelas da Câmara
+uv run python -m transform.painel_senado               # tabelas do Senado
+uv run pytest                                          # testes
 ```
+
+Ou, sem instalar nada: aba **Actions** → "Coletar Câmara e Senado" → **Run workflow**.
+Os arquivos Parquet ficam disponíveis como artefato da execução.
 
 ## Estrutura
 
 ```text
-coleta/      código que baixa os dados de cada fonte
+coleta/      baixa os dados de cada fonte (Câmara, Senado)
+transform/   cruza os dados em DuckDB e gera as tabelas de análise
+seeds/       tabelas pequenas mantidas à mão (governos e seus períodos)
+tests/       testes automatizados, com dados inventados
 .github/     automações (GitHub Actions)
 ```
 
-Novas pastas entram conforme o projeto avança: `transform/` (tratamento em DuckDB),
-`analise/` (notebooks) e `site/` (painéis públicos).
+## Como cada voto é classificado
+
+Cada voto recebe um rótulo em relação à orientação do governo. Só "seguiu" e
+"contrariou" entram no percentual de governismo; os demais são contados à parte.
+
+| Rótulo | Quando |
+| --- | --- |
+| seguiu | votou igual à orientação do governo (obstruir quando o governo orienta Não conta como seguir) |
+| contrariou | votou Sim ou Não ao contrário da orientação |
+| governo liberou | o governo liberou a bancada |
+| governo não orientou | não há orientação registrada nem voto do líder do governo para inferir |
+| absteve-se | abstenção |
+| presidiu a sessão | presidia a sessão e não votou |
+| voto secreto | Senado: votação secreta, sem o sentido do voto |
+| ausente ou licenciado / presente sem votar | Senado: códigos de ausência, licença ou presença sem voto |
+
+Na Câmara, quando falta a orientação explícita, usa-se o voto do Líder do Governo,
+marcado como "inferida". O voto do próprio líder não entra nesses casos.
+Parlamentares com poucos votos comparáveis são marcados como amostra pequena e ficam
+fora dos rankings.
 
 ## Licenças
 
