@@ -6,6 +6,7 @@ title: Senado Federal
 
 ```js
 import {rotuloGoverno, fmt} from "./components/glossario.js";
+import {tabelaParlamentares} from "./components/listas.js";
 const resumo = FileAttachment("data/resumo.json").json();
 const parlamentares = FileAttachment("data/senado_parlamentares.csv").csv({typed: true});
 const partidos = FileAttachment("data/senado_partidos.csv").csv({typed: true});
@@ -43,42 +44,32 @@ display(resize((width) => Plot.plot({
 
 ## Cada senador
 
-<div class="grid grid-cols-3">
-
 ```js
-const partido = view(Inputs.select(["Todos", ...new Set(confiaveis.map((d) => d.partido).sort())], {label: "Partido"}));
+const filtro = view(Inputs.form({
+  partido: Inputs.select(["Todos", ...new Set(confiaveis.map((d) => d.partido).sort())], {label: "Partido"}),
+  uf: Inputs.select(["Todos", ...new Set(confiaveis.map((d) => d.uf).sort())], {label: "Estado"}),
+  ordem: Inputs.select(["% com o governo", "Estado", "Nome"], {label: "Ordenar por"})
+}));
 ```
-
-```js
-const uf = view(Inputs.select(["Todos", ...new Set(confiaveis.map((d) => d.uf).sort())], {label: "Estado"}));
-```
-
-```js
-const ordem = view(Inputs.select(["% com o governo", "Estado", "Nome"], {label: "Ordenar por"}));
-```
-
-</div>
 
 ```js
 const filtrados = confiaveis
-  .filter((d) => partido === "Todos" || d.partido === partido)
-  .filter((d) => uf === "Todos" || d.uf === uf);
+  .filter((d) => filtro.partido === "Todos" || d.partido === filtro.partido)
+  .filter((d) => filtro.uf === "Todos" || d.uf === filtro.uf);
 const busca = view(Inputs.search(filtrados, {placeholder: "Buscar pelo nome", format: (n) => `${fmt(n)} senadores`}));
 ```
 
 ```js
-const chaves = {"% com o governo": "pct_com_governo", "Estado": "uf", "Nome": "nome"};
-Inputs.table(busca, {
-  columns: ["nome", "partido", "uf", "pct_com_governo", "votos_comparaveis", "ausencias", "votos_secretos"],
-  header: {
-    nome: "Senador", partido: "Partido", uf: "Estado", pct_com_governo: "% com o governo",
-    votos_comparaveis: "Votos comparáveis", ausencias: "Ausências e licenças", votos_secretos: "Votos secretos"
-  },
-  sort: chaves[ordem],
-  reverse: ordem === "% com o governo",
-  locale: "pt-BR",
-  rows: 30
-})
+const ordenados = [...busca].sort((a, b) =>
+  filtro.ordem === "% com o governo" ? b.pct_com_governo - a.pct_com_governo
+  : filtro.ordem === "Estado" ? a.uf.localeCompare(b.uf) || a.nome.localeCompare(b.nome)
+  : a.nome.localeCompare(b.nome)
+);
+display(tabelaParlamentares(ordenados, [
+  ["nome", "Senador"], ["partido", "Partido"], ["uf", "Estado"],
+  ["pct_com_governo", "% com o governo"], ["votos_comparaveis", "Votos comparáveis"],
+  ["ausencias", "Ausências e licenças"], ["votos_secretos", "Votos secretos"]
+]));
 ```
 
 <p class="muted">Senadores com menos de 20 votos comparáveis no período ficam fora da lista. <a href="./metodologia">Metodologia</a>.</p>

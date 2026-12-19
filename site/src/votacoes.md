@@ -8,6 +8,7 @@ Cada votação nominal do plenário desde 2019: o projeto, o assunto, o que exat
 
 ```js
 import {tipoVotacao, tipoProjeto, explicar, fmt} from "./components/glossario.js";
+import {listaVotacoes} from "./components/listas.js";
 const brutas = FileAttachment("data/camara_votacoes.csv").csv({typed: true});
 ```
 
@@ -32,57 +33,24 @@ const assuntos = [...new Set(votacoes.flatMap((d) => (d.temas === "—" ? [] : d
 
 </details>
 
-<div class="grid grid-cols-2">
-
 ```js
-const oQue = view(Inputs.select(["Todos", ...Object.values(tipoVotacao)], {label: "O que se votou"}));
-```
-
-```js
-const assunto = view(Inputs.select(["Todos", ...assuntos], {label: "Assunto"}));
-```
-
-</div>
-
-```js
-const filtradas = votacoes
-  .filter((d) => oQue === "Todos" || d.o_que === oQue)
-  .filter((d) => assunto === "Todos" || d.temas.includes(assunto));
-const busca = view(Inputs.search(filtradas, {placeholder: "Buscar projeto ou palavra (ex.: PL 2338, PEC, saúde)", format: (n) => `${fmt(n)} votações`}));
-```
-
-Clique em uma linha para ver o resumo completo logo abaixo da tabela.
-
-```js
-const selecionada = view(Inputs.table(busca, {
-  multiple: false,
-  columns: ["data", "projetos", "tipo", "o_que", "temas", "ementa", "orient_governo", "votosSim", "votosNao", "pct_seguiu"],
-  header: {
-    data: "Data", projetos: "Projeto", tipo: "Tipo de proposta", o_que: "O que se votou", temas: "Assunto",
-    ementa: "Resumo do projeto", orient_governo: "Governo orientou", votosSim: "Sim", votosNao: "Não",
-    pct_seguiu: "% que seguiu o governo"
-  },
-  format: {data: (d) => d.toLocaleDateString("pt-BR", {timeZone: "UTC"})},
-  width: {ementa: 320, projetos: 160, o_que: 200, temas: 180},
-  locale: "pt-BR",
-  rows: 25
+const filtro = view(Inputs.form({
+  oQue: Inputs.select(["Todos", ...Object.values(tipoVotacao)], {label: "O que se votou"}),
+  assunto: Inputs.select(["Todos", ...assuntos], {label: "Assunto"})
 }));
 ```
 
 ```js
-// Detalhe da votação escolhida, com o texto inteiro (na tabela ele aparece cortado).
-selecionada
-  ? html`<div class="card">
-      <h2>${selecionada.projetos} · ${selecionada.data.toLocaleDateString("pt-BR", {timeZone: "UTC"})}</h2>
-      <p><b>O que se votou:</b> ${selecionada.o_que}<br>
-         <b>Tipo de proposta:</b> ${selecionada.tipo}<br>
-         <b>Assunto:</b> ${selecionada.temas}</p>
-      <p><b>Resumo do projeto:</b> ${selecionada.ementa ?? "—"}</p>
-      <p><b>Governo orientou:</b> ${selecionada.orient_governo ?? "não orientou"} ·
-         <b>Placar:</b> ${fmt(selecionada.votosSim)} Sim × ${fmt(selecionada.votosNao)} Não ·
-         <b>Seguiram o governo:</b> ${fmt(selecionada.pct_seguiu)}% dos deputados</p>
-    </div>`
-  : html`<p class="muted">Nenhuma votação selecionada.</p>`
+const filtradas = votacoes
+  .filter((d) => filtro.oQue === "Todos" || d.o_que === filtro.oQue)
+  .filter((d) => filtro.assunto === "Todos" || d.temas.includes(filtro.assunto));
+const busca = view(Inputs.search(filtradas, {placeholder: "Buscar projeto ou palavra (ex.: PL 2338, PEC, saúde)", format: (n) => `${fmt(n)} votações`}));
+```
+
+Toque em uma votação para abrir o resumo completo.
+
+```js
+display(listaVotacoes(busca));
 ```
 
 <p class="muted">O tipo de votação é identificado pelo texto da descrição oficial (aproximação). O assunto vem da classificação temática da própria Câmara. Quando a orientação do governo não foi registrada, usa-se o voto do Líder do Governo.</p>

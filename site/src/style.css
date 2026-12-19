@@ -1,0 +1,17 @@
+/* Estilo próprio do site, sobre o tema claro. */
+@import url("observablehq:default.css");
+@import url("observablehq:theme-air.css");
+
+.lista-votacoes details.votacao { border-bottom: 1px solid #e5e7eb; padding: 0.4rem 0; }
+.lista-votacoes summary { cursor: pointer; display: flex; flex-wrap: wrap; gap: 0.25rem 0.75rem; align-items: baseline; }
+.lista-votacoes summary .data { color: #6b7280; font-variant-numeric: tabular-nums; min-width: 6.5rem; }
+.lista-votacoes summary .o-que { color: #374151; }
+.lista-votacoes .selo { margin-left: auto; font-size: 0.85em; color: #374151; background: #f3f4f6; border-radius: 4px; padding: 0 0.4rem; }
+.lista-votacoes .selo.seguiu { background: #dcfce7; color: #166534; }
+.lista-votacoes .selo.contrariou { background: #fee2e2; color: #991b1b; }
+.lista-votacoes .detalhe { background: #f9fafb; border-left: 3px solid #3b5bdb; margin: 0.5rem 0 0.25rem; padding: 0.25rem 0.75rem; }
+.tabela-rolagem { overflow-x: auto; max-height: 70vh; overflow-y: auto; }
+table.tabela { border-collapse: collapse; width: 100%; font-size: 0.9em; }
+table.tabela th { position: sticky; top: 0; background: #fff; text-align: left; border-bottom: 2px solid #d1d5db; padding: 0.3rem 0.5rem; }
+table.tabela td { border-bottom: 1px solid #eee; padding: 0.3rem 0.5rem; }
+table.tabela td.num { text-align: right; font-variant-numeric: tabular-nums; }

@@ -8,7 +8,7 @@ export default {
   title: "Projeto Congresso",
   root: "src",
   lang: "pt-BR",
-  theme: "air",   // tema claro
+  style: "style.css",   // tema claro + estilos próprios (src/style.css)
   pages: [
     {name: "Câmara dos Deputados", path: "/camara"},
     {name: "Senado Federal", path: "/senado"},
