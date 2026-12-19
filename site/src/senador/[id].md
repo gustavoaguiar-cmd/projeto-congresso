@@ -44,8 +44,8 @@ ${sen.por_governo.map((g) => html`<div class="cartao">
 ## Para onde foi o dinheiro
 
 ```js
-const destinos = (sen.emendas?.destinos ?? []).map(([governo, uf, municipio, pix, finalidade, total]) =>
-  ({governo, nome: municipio, uf, pix, finalidade, total}));
+const destinos = (sen.emendas?.destinos ?? []).map(([governo, uf, municipio, pix, finalidade, total, quem]) =>
+  ({governo, nome: municipio, uf, pix, finalidade, total, quem}));
 const periodosDestino = [...new Set(destinos.map((d) => d.governo))];
 const periodoDestino = view(Inputs.radio(["Desde 2019", ...periodosDestino],
   {label: "Período", format: (g) => (g === "Desde 2019" ? g : rotulo(g)), value: "Desde 2019"}));
@@ -56,7 +56,8 @@ const periodoDestino = view(Inputs.radio(["Desde 2019", ...periodosDestino],
 const agrupados = periodoDestino !== "Desde 2019"
   ? destinos.filter((d) => d.governo === periodoDestino)
   : [...d3.rollup(destinos, (v) => ({nome: v[0].nome, uf: v[0].uf, pix: d3.sum(v, (d) => d.pix),
-      finalidade: d3.sum(v, (d) => d.finalidade), total: d3.sum(v, (d) => d.total)}), (d) => `${d.nome}|${d.uf}`).values()];
+      finalidade: d3.sum(v, (d) => d.finalidade), total: d3.sum(v, (d) => d.total),
+      quem: [...new Set(v.flatMap((d) => (d.quem ? d.quem.split(" · ") : [])))].slice(0, 3).join(" · ")}), (d) => `${d.nome}|${d.uf}`).values()];
 const buscaDestino = view(campoBusca(agrupados.sort((a, b) => b.total - a.total),
   {placeholder: "Nome do município", unidade: ["destino", "destinos"]}));
 ```
@@ -64,12 +65,12 @@ const buscaDestino = view(campoBusca(agrupados.sort((a, b) => b.total - a.total)
 ```js
 display(buscaDestino.length
   ? tabelaParlamentares(buscaDestino.map((d) => ({...d, total_txt: reais(d.total), pix_txt: reais(d.pix), fin_txt: reais(d.finalidade)})), [
-      ["nome", "Município"], ["uf", "Estado"], ["total_txt", "Total pago"], ["pix_txt", "Emenda Pix"], ["fin_txt", "Finalidade definida"]
+      ["nome", "Município"], ["uf", "Estado"], ["total_txt", "Total pago"], ["pix_txt", "Emenda Pix"], ["fin_txt", "Finalidade definida"], ["quem", "Quem recebeu"]
     ], {limite: 500})
   : html`<div class="vazio">${destinos.length ? "Nenhum município com esse nome." : "Sem pagamentos de emendas individuais ligados a este nome."}</div>`);
 ```
 
-<p class="muted">Valor efetivamente pago (recebido pelo município, estado ou entidade), segundo o Portal da Transparência. "Emenda Pix" é a transferência especial, que cai direto no caixa do município ou do estado; "finalidade definida" vai para uma obra, serviço ou programa específico. Quando não há município, quem recebeu foi o próprio estado ou um órgão estadual.</p>
+<p class="muted">Valor efetivamente pago (recebido pelo município, estado ou entidade), segundo o Portal da Transparência. "Emenda Pix" é a transferência especial, que cai direto no caixa do município ou do estado; "finalidade definida" vai para uma obra, serviço ou programa específico. Quando não há município, quem recebeu foi o próprio estado ou um órgão estadual. Valores em Brasília costumam ser de emendas executadas por um órgão federal (um ministério, por exemplo), e não de dinheiro gasto no Distrito Federal: a coluna "Quem recebeu" mostra os principais favorecidos.</p>
 
 ## Como votou, projeto por projeto
 

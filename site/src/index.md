@@ -56,3 +56,7 @@ Média dos parlamentares de cada partido no período ${rotuloGoverno(governoAtua
 </div>
 
 <p class="muted">Dados atualizados em ${resumo.gerado_em}, todos os dias de manhã.</p>
+
+<div class="explica">
+<p><b>Sobre o projeto.</b> Um estudo aberto de ciência política: os pagamentos de emendas andam junto com os votos a favor do governo? Gratuito, sem anúncios e de código aberto. Você pode ajudar com ideias, correções, código ou doação. <a href="./sobre">Saiba mais e apoie</a>.</p>
+</div>

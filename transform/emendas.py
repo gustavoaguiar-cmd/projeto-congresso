@@ -246,6 +246,12 @@ def main() -> None:
         SELECT codigo_autor FROM autor_parlamentar WHERE casa IS NOT NULL
         GROUP BY 1 HAVING count(*) > 1
     """)
+    # Nome de quem recebeu (prefeitura, fundo municipal, entidade, órgão federal...).
+    # Procuramos a coluna pelo nome, porque o Portal já mudou o cabeçalho antes.
+    colunas = [c for (c, *_) in con.sql(f"DESCRIBE '{EMENDAS}/pagamentos_favorecido.parquet'").fetchall()]
+    col_nome = next((c for c in colunas if c.lower() in ("favorecido", "nome do favorecido", "nome favorecido")), None)
+    nome_favorecido = f'p."{col_nome}"' if col_nome else "NULL::VARCHAR"
+    print(f"Coluna com o nome do favorecido: {col_nome}")
     con.sql(f"""
         CREATE TABLE pagamentos AS
         WITH base AS (
@@ -258,6 +264,7 @@ def main() -> None:
                p.mes_data                        AS mes,
                p."UF Favorecido"                 AS uf_destino,
                p."Município Favorecido"          AS municipio_destino,
+               {nome_favorecido}                 AS favorecido,
                replace(p."Valor Recebido", ',', '.')::DOUBLE AS valor
         FROM base p
         JOIN autor_parlamentar a ON a.codigo_autor = p."Código do Autor da Emenda"
@@ -328,19 +335,33 @@ def main() -> None:
     #     Sem município, o favorecido é o próprio estado ou um órgão estadual.
     con.sql(f"""
         COPY (
-            SELECT p.casa, p.parlamentar_id, gv.presidente AS governo,
-                   p.uf_destino AS uf,
-                   coalesce(nullif(trim(p.municipio_destino), ''), '(estado, sem município)') AS municipio,
-                   sum(p.valor) AS total,
-                   coalesce(sum(p.valor) FILTER (WHERE p.tipo_emenda ILIKE '%Especiais%'), 0) AS pix,
-                   coalesce(sum(p.valor) FILTER (WHERE p.tipo_emenda NOT ILIKE '%Especiais%'), 0) AS finalidade
-            FROM pagamentos p
-            JOIN read_csv('{GOVERNOS}') gv
-              ON p.mes BETWEEN gv.inicio::DATE AND coalesce(gv.fim::DATE, DATE '2099-12-31')
+            -- Primeiro somamos por favorecido; depois juntamos por município,
+            -- guardando os nomes dos três favorecidos que mais receberam ali.
+            WITH por_favorecido AS (
+                SELECT p.casa, p.parlamentar_id, gv.presidente AS governo,
+                       p.uf_destino AS uf,
+                       coalesce(nullif(trim(p.municipio_destino), ''), '(estado, sem município)') AS municipio,
+                       p.favorecido,
+                       sum(p.valor) AS total,
+                       coalesce(sum(p.valor) FILTER (WHERE p.tipo_emenda ILIKE '%Especiais%'), 0) AS pix
+                FROM pagamentos p
+                JOIN read_csv('{GOVERNOS}') gv
+                  ON p.mes BETWEEN gv.inicio::DATE AND coalesce(gv.fim::DATE, DATE '2099-12-31')
+                GROUP BY 1, 2, 3, 4, 5, 6
+            )
+            SELECT casa, parlamentar_id, governo, uf, municipio,
+                   sum(total) AS total,
+                   sum(pix) AS pix,
+                   sum(total) - sum(pix) AS finalidade,
+                   -- Explica, por exemplo, dinheiro "em Brasília" que foi para um órgão federal executar.
+                   array_to_string(list_slice(list(favorecido ORDER BY total DESC)
+                                              FILTER (WHERE favorecido IS NOT NULL), 1, 3), ' · ') AS favorecidos
+            FROM por_favorecido
             GROUP BY 1, 2, 3, 4, 5
-            HAVING sum(p.valor) > 0
+            HAVING sum(total) > 0
         ) TO '{PAINEL}/emendas_destinos.parquet' (FORMAT parquet)
     """)
+
 
     # 4. Total por estado de destino e governo (todas as emendas, não só individuais).
     con.sql(f"""

@@ -6,9 +6,17 @@ const ids = existsSync("ids.json") ? JSON.parse(readFileSync("ids.json", "utf-8"
 
 // Menu do topo. Os links são relativos à página atual, para funcionar tanto no
 // endereço do GitHub (/projeto-congresso/...) quanto no domínio próprio.
-function topo({path}) {
+// Endereço de contato (um lugar só, para trocar fácil).
+const CONTATO = "ceticonv@gmail.com";
+
+// Caminho relativo até a raiz do site, a partir da página atual.
+function raizDe(path) {
   const nivel = path.split("/").length - 2;
-  const raiz = nivel > 0 ? "../".repeat(nivel) : "./";
+  return nivel > 0 ? "../".repeat(nivel) : "./";
+}
+
+function topo({path}) {
+  const raiz = raizDe(path);
   const item = (href, texto) =>
     `<a href="${raiz}${href}" class="${path === "/" + href ? "ativo" : ""}">${texto}</a>`;
   return `<nav class="topo">
@@ -36,9 +44,10 @@ export default {
     ...(ids.deputados ?? []).map((id) => `/deputado/${id}`),
     ...(ids.senadores ?? []).map((id) => `/senador/${id}`)
   ],
-  footer:
+  footer: ({path}) =>
     '<div class="rodape">Dados: Câmara dos Deputados, Senado Federal e Portal da Transparência (dados abertos). ' +
     'Os resultados são associações estatísticas, não prova de conduta individual. ' +
+    `<a href="${raizDe(path)}sobre">Sobre o projeto e doações</a> · ` +
     '<a href="https://github.com/gustavoaguiar-cmd/projeto-congresso">Código aberto</a> · ' +
-    '<a href="mailto:ceticonv@gmail.com">Contato</a></div>'
+    `<a href="mailto:${CONTATO}">Contato</a></div>`
 };
