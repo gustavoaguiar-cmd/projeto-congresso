@@ -1,0 +1,15 @@
+# Execução avulsa para explorar a estrutura de uma API nova.
+name: Explorar API do Senado
+
+on:
+  workflow_dispatch:
+
+jobs:
+  explorar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+      - run: uv sync
+      - run: uv run python -m coleta.explorar_senado
