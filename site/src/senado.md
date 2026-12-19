@@ -75,7 +75,7 @@ display(ordenados.length
       ["nome", "Senador"], ["partido", "Partido"], ["uf", "Estado"],
       ["pct_com_governo", "% com o governo"], ["votos_comparaveis", "Votos comparáveis"],
       ["ausencias", "Ausências e licenças"], ["votos_secretos", "Votos secretos"]
-    ])
+    ], {link: (d) => `./senador/${d.senador_id}`})
   : html`<div class="vazio">Nenhum senador com esses filtros.</div>`);
 ```
 

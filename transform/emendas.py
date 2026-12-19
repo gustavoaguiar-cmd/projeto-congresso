@@ -324,6 +324,24 @@ def main() -> None:
     """)
     con.sql(f"COPY emendas_parlamentar TO '{PAINEL}/emendas_parlamentar.parquet' (FORMAT parquet)")
 
+    # 3b. Para onde foi o dinheiro de cada parlamentar: município e estado de quem recebeu.
+    #     Sem município, o favorecido é o próprio estado ou um órgão estadual.
+    con.sql(f"""
+        COPY (
+            SELECT p.casa, p.parlamentar_id, gv.presidente AS governo,
+                   p.uf_destino AS uf,
+                   coalesce(nullif(trim(p.municipio_destino), ''), '(estado, sem município)') AS municipio,
+                   sum(p.valor) AS total,
+                   coalesce(sum(p.valor) FILTER (WHERE p.tipo_emenda ILIKE '%Especiais%'), 0) AS pix,
+                   coalesce(sum(p.valor) FILTER (WHERE p.tipo_emenda NOT ILIKE '%Especiais%'), 0) AS finalidade
+            FROM pagamentos p
+            JOIN read_csv('{GOVERNOS}') gv
+              ON p.mes BETWEEN gv.inicio::DATE AND coalesce(gv.fim::DATE, DATE '2099-12-31')
+            GROUP BY 1, 2, 3, 4, 5
+            HAVING sum(p.valor) > 0
+        ) TO '{PAINEL}/emendas_destinos.parquet' (FORMAT parquet)
+    """)
+
     # 4. Total por estado de destino e governo (todas as emendas, não só individuais).
     con.sql(f"""
         COPY (

@@ -2,7 +2,7 @@
 import {existsSync, readFileSync} from "node:fs";
 
 // Lista de deputados com página própria, gerada antes do build (publicar/ids_site.py).
-const ids = existsSync("ids.json") ? JSON.parse(readFileSync("ids.json", "utf-8")) : {deputados: []};
+const ids = existsSync("ids.json") ? JSON.parse(readFileSync("ids.json", "utf-8")) : {};
 
 // Menu do topo. Os links são relativos à página atual, para funcionar tanto no
 // endereço do GitHub (/projeto-congresso/...) quanto no domínio próprio.
@@ -32,7 +32,10 @@ export default {
   pager: false,
   toc: false,
   header: topo,
-  dynamicPaths: ids.deputados.map((id) => `/deputado/${id}`),
+  dynamicPaths: [
+    ...(ids.deputados ?? []).map((id) => `/deputado/${id}`),
+    ...(ids.senadores ?? []).map((id) => `/senador/${id}`)
+  ],
   footer:
     '<div class="rodape">Dados: Câmara dos Deputados, Senado Federal e Portal da Transparência (dados abertos). ' +
     'Os resultados são associações estatísticas, não prova de conduta individual. ' +

@@ -141,3 +141,16 @@ details.glossario { border: 1px solid var(--linha); border-radius: 12px; padding
 details.glossario summary { cursor: pointer; font-weight: 600; }
 a.cartao { text-decoration: none; color: inherit; display: block; }
 a.cartao:hover { border-color: var(--primaria); }
+
+/* Destaque de emendas na página do parlamentar */
+.emendas-destaque { border: 1px solid var(--primaria); background: linear-gradient(180deg, var(--primaria-clara), #fff); border-radius: 16px; padding: 1.1rem 1.3rem; margin: 1rem 0 1.5rem; }
+.emendas-destaque .topo-emendas { display: flex; flex-wrap: wrap; gap: 1rem 2rem; align-items: flex-end; justify-content: space-between; }
+.emendas-destaque .rotulo { color: var(--tinta-suave); font-size: 0.85rem; font-weight: 600; text-transform: uppercase; letter-spacing: 0.04em; }
+.emendas-destaque .total { font-size: 2.4rem; font-weight: 800; color: var(--primaria); line-height: 1.1; font-variant-numeric: tabular-nums; }
+.emendas-destaque .partes { display: flex; flex-wrap: wrap; gap: 0.6rem 1.6rem; }
+.emendas-destaque .partes div { display: flex; flex-direction: column; }
+.emendas-destaque .partes b { font-size: 1.2rem; color: var(--tinta); }
+.emendas-destaque .partes span { font-size: 0.85rem; color: var(--tinta-suave); }
+.emendas-destaque .por-periodo { display: flex; flex-wrap: wrap; gap: 0.3rem 1.2rem; margin-top: 0.8rem; font-size: 0.92rem; color: var(--tinta-suave); }
+.emendas-destaque .ir-destinos { display: inline-block; margin-top: 0.6rem; font-weight: 600; text-decoration: none; }
+.vazio-suave { border-style: dashed; background: var(--fundo-suave); color: var(--tinta-suave); }

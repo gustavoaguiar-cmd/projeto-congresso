@@ -136,7 +136,7 @@ display(ordenados.length
       ["nome", casa === "camara" ? "Deputado" : "Senador"], ["partido", "Partido"], ["uf", "Estado"],
       ["pago_mi", "Pago (R$ mi)"], ["pix_mi", "Emenda Pix (R$ mi)"], ["municipios_atendidos", "Municípios"],
       ["pct_com_governo", "% com o governo"]
-    ], {link: casa === "camara" ? (d) => `./deputado/${d.id}` : null, limite: 600})
+    ], {link: (d) => `./${casa === "camara" ? "deputado" : "senador"}/${d.id}`, limite: 600})
   : html`<div class="vazio">Ninguém com esses filtros.</div>`);
 ```
 
