@@ -77,6 +77,8 @@ jobs:
       - run: uv run python -m publicar.ids_site
       - run: uv run npm run build
         working-directory: site
+      # Lista de páginas para o Google (sitemap.xml) e robots.txt.
+      - run: uv run python -m publicar.sitemap
       - uses: actions/upload-pages-artifact@v3
         with:
           path: site/dist
