@@ -16,6 +16,7 @@ import argparse
 import datetime
 import json
 import sys
+import time
 from pathlib import Path
 
 import duckdb
@@ -35,6 +36,11 @@ PASTA_PARQUET = Path("data/parquet/camara")
 # Um servidor fora do ar falha rápido; um arquivo grande ainda tem tempo de chegar.
 TEMPO = httpx.Timeout(120, connect=20)
 
+# Tempo máximo para um download inteiro. O timeout do httpx vale por pedaço:
+# um servidor que manda bytes a conta-gotas nunca estoura esse limite e
+# poderia travar a coleta por uma hora. Este limite vale para o arquivo todo.
+LIMITE_DOWNLOAD = 10 * 60  # 10 minutos
+
 # Até 5 tentativas, esperando 5s, 10s, 20s, 40s entre elas.
 REPETIR = retry(stop=stop_after_attempt(5), wait=wait_exponential(multiplier=5, max=120), reraise=True)
 
@@ -47,11 +53,15 @@ def montar_url(tema: str, ano: int) -> str:
 @REPETIR
 def baixar(cliente: httpx.Client, url: str, destino: Path) -> None:
     """Baixa um arquivo em pedaços, sem carregar tudo na memória de uma vez."""
+    inicio = time.monotonic()  # relógio que só anda para frente
     with cliente.stream("GET", url) as resposta:
         resposta.raise_for_status()
         with destino.open("wb") as arquivo:
             for pedaco in resposta.iter_bytes():
                 arquivo.write(pedaco)
+                if time.monotonic() - inicio > LIMITE_DOWNLOAD:
+                    # Lança um erro de timeout: o @REPETIR tenta de novo.
+                    raise httpx.ReadTimeout(f"download passou de {LIMITE_DOWNLOAD}s")
 
 
 def converter_para_parquet(csv: Path, parquet: Path) -> tuple[int, list[str]]:
