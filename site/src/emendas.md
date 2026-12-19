@@ -245,7 +245,7 @@ const anoPop = estados.find((d) => d.ano_populacao)?.ano_populacao;
   ]
 }))}</div>
 
-<p class="muted">${temPop ? `População: estimativa do IBGE para ${anoPop}. ` : "A população do IBGE ainda não foi carregada; por enquanto só o valor total. "}Pagamentos feitos à Caixa, ao Banco do Brasil ou a empresas em Brasília entram no estado do convênio ou do local indicado na emenda, e não no Distrito Federal.</p>
+<p class="muted">${temPop ? `População: estimativa do IBGE para ${anoPop}. ` : "A população do IBGE ainda não foi carregada; por enquanto só o valor total. "}Pagamentos feitos à Caixa, ao Banco do Brasil, a órgãos federais ou a empresas fornecedoras entram no estado do convênio ou do local indicado na emenda, e não no endereço de quem recebeu.</p>
 
 ## De onde vêm os dados
 

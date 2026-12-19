@@ -18,17 +18,29 @@ def test_intermediario_vai_para_o_local_do_convenio(tmp_path, monkeypatch):
         SELECT * FROM (VALUES
             ('E1', 'SÃO PAULO (UF)', '35'),
             ('E2', 'RECIFE - PE', '26'),
-            ('E3', 'PERNAMBUCO (UF)', '26')
+            ('E3', 'PERNAMBUCO (UF)', '26'),
+            ('E5', 'VITÓRIA - ES', '32'),
+            ('E6', 'Nacional', NULL)
         ) t("Código da Emenda", "Localidade de aplicação do recurso", "Código UF IBGE")
     """).to_parquet(str(tmp_path / "emendas.parquet"))
     con = duckdb.connect()
     con.sql("""
-        CREATE TABLE pagamentos AS SELECT * FROM (VALUES
+        CREATE TABLE pagamentos_base AS SELECT * FROM (VALUES
             ('E1', 'DF', 'BRASÍLIA', 'CAIXA ECONOMICA FEDERAL', 400.0),
             ('E2', 'DF', 'BRASÍLIA', 'EMPRESA TESTE LTDA', 50.0),
             ('E3', 'DF', 'BRASÍLIA', 'BANCO DO BRASIL SA', 10.0),
-            ('E4', 'PE', 'CARUARU', 'MUNICIPIO DE CARUARU', 70.0)
+            ('E4', 'PE', 'CARUARU', 'MUNICIPIO DE CARUARU', 70.0),
+            ('E5', 'MG', 'FORMIGA', 'FABRICA TESTE LTDA', 30.0),
+            ('E6', 'MS', 'CORUMBA', 'FORNECEDOR TESTE LTDA', 20.0)
         ) t(codigo_emenda, uf_destino, municipio_destino, favorecido, valor)
+    """)
+    # Natureza jurídica: as empresas são fornecedoras; o município é entidade do lugar.
+    con.sql("""
+        CREATE TABLE pagamentos AS
+        SELECT * EXCLUDE (valor), valor::DOUBLE AS valor,
+               CASE WHEN favorecido LIKE '%LTDA' THEN 'Sociedade Empresária Limitada'
+                       ELSE 'Município' END AS natureza
+        FROM pagamentos_base
     """)
     te.localizar_pagamentos(con)
     linhas = sorted(con.sql(
@@ -40,4 +52,8 @@ def test_intermediario_vai_para_o_local_do_convenio(tmp_path, monkeypatch):
         ("E2", "PE", "RECIFE", 50.0, "local da emenda"),
         ("E3", "PE", "(estado, sem município)", 10.0, "local da emenda"),
         ("E4", "PE", "CARUARU", 70.0, "favorecido"),
+        # Fábrica em MG que vendeu para uma emenda de Vitória: o dinheiro conta em Vitória.
+        ("E5", "ES", "VITÓRIA", 30.0, "local da emenda"),
+        # Emenda nacional executada por órgão federal: não vai para a cidade do fornecedor.
+        ("E6", None, "(nacional, sem local definido)", 20.0, "local da emenda"),
     ]

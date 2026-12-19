@@ -48,6 +48,8 @@ const TEXTOS = {
     "Ver para onde foi o dinheiro ↓": "See where the money went ↓",
     "Nenhum pagamento de emenda individual ligado a este nome desde 2019.": "No individual amendment payment linked to this name since 2019.",
     "(estado, sem município)": "(state, no municipality)",
+    "(nacional, sem local definido)": "(nationwide, no specific place)",
+    "(local não informado)": "(place not stated)",
     // Glossário
     "Texto principal do projeto": "Main text of the bill",
     "Pedido de urgência (acelera a votação do projeto)": "Urgency request (speeds up the vote on the bill)",
@@ -112,6 +114,8 @@ const TEXTOS = {
     "Ver para onde foi o dinheiro ↓": "Ver adónde fue el dinero ↓",
     "Nenhum pagamento de emenda individual ligado a este nome desde 2019.": "Ningún pago de enmienda individual vinculado a este nombre desde 2019.",
     "(estado, sem município)": "(estado, sin municipio)",
+    "(nacional, sem local definido)": "(nacional, sin lugar definido)",
+    "(local não informado)": "(lugar no informado)",
     "Texto principal do projeto": "Texto principal del proyecto",
     "Pedido de urgência (acelera a votação do projeto)": "Pedido de urgencia (acelera la votación del proyecto)",
     "Mudança proposta ao texto": "Cambio propuesto al texto",

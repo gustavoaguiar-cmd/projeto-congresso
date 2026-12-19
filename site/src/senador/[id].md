@@ -3,7 +3,7 @@ title: Senador
 ---
 
 ```js
-import {alinhamento, explicar, rotuloGoverno, fmt} from "../components/glossario.js";
+import {alinhamento, explicar, rotuloGoverno, fmt, t} from "../components/glossario.js";
 import {listaVotacoes, tabelaParlamentares} from "../components/listas.js";
 import {barraFiltros, campoBusca} from "../components/filtros.js";
 import {resumoEmendas, reais} from "../components/emendas.js";
@@ -47,7 +47,7 @@ ${sen.por_governo.map((g) => html`<div class="cartao">
 
 ```js
 const destinos = (sen.emendas?.destinos ?? []).map(([governo, uf, municipio, pix, finalidade, total, quem]) =>
-  ({governo, nome: municipio, uf, pix, finalidade, total, quem}));
+  ({governo, nome: t(municipio), uf, pix, finalidade, total, quem}));
 const periodosDestino = [...new Set(destinos.map((d) => d.governo))];
 const periodoDestino = view(Inputs.radio(["Desde 2019", ...periodosDestino],
   {label: "Período", format: (g) => (g === "Desde 2019" ? g : rotulo(g)), value: "Desde 2019"}));
@@ -72,7 +72,7 @@ display(buscaDestino.length
   : html`<div class="vazio">${destinos.length ? "Nenhum município com esse nome." : "Sem pagamentos de emendas individuais ligados a este nome."}</div>`);
 ```
 
-<p class="muted">Valor efetivamente pago (recebido pelo município, estado ou entidade), segundo o Portal da Transparência. "Emenda Pix" é a transferência especial, que cai direto no caixa do município ou do estado; "finalidade definida" vai para uma obra, serviço ou programa específico. Quando não há município, quem recebeu foi o próprio estado ou um órgão estadual. Quando o pagamento foi feito a quem opera ou executa a emenda pelo governo federal (a Caixa e o Banco do Brasil, que repassam o dinheiro de convênios e contratos de repasse, ou empresas pagas em Brasília), o município mostrado é o do convênio ou o indicado na própria emenda. A coluna "Quem recebeu" mostra quem foi pago.</p>
+<p class="muted">Valor efetivamente pago (recebido pelo município, estado ou entidade), segundo o Portal da Transparência. "Emenda Pix" é a transferência especial, que cai direto no caixa do município ou do estado; "finalidade definida" vai para uma obra, serviço ou programa específico. Quando não há município, quem recebeu foi o próprio estado ou um órgão estadual. Quando o pagamento foi feito a quem opera ou executa a emenda (a Caixa e o Banco do Brasil, que repassam o dinheiro de convênios, um órgão federal ou uma empresa que vendeu um produto ou serviço), o endereço de quem recebeu não é onde o dinheiro foi aplicado: o município mostrado é o do convênio ou o indicado na própria emenda. A coluna "Quem recebeu" mostra quem foi pago.</p>
 
 ## Como votou, projeto por projeto
 
