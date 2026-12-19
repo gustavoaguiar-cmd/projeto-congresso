@@ -75,8 +75,11 @@ const filtradas = linhas
 const busca = view(Inputs.search(filtradas, {placeholder: "Buscar projeto ou palavra da ementa", format: (n) => `${fmt(n)} votos`}));
 ```
 
+Clique em uma linha para ver o resumo completo logo abaixo da tabela.
+
 ```js
-Inputs.table(busca, {
+const selecionado = view(Inputs.table(busca, {
+  multiple: false,
   columns: ["data", "projeto", "tipo", "o_que", "assunto", "ementa", "voto", "governo_orientou", "resultado"],
   header: {
     data: "Data", projeto: "Projeto", tipo: "Tipo de proposta", o_que: "O que se votou",
@@ -87,7 +90,21 @@ Inputs.table(busca, {
   width: {ementa: 320, projeto: 150, o_que: 200, assunto: 180, resultado: 200},
   locale: "pt-BR",
   rows: 25
-})
+}));
+```
+
+```js
+selecionado
+  ? html`<div class="card">
+      <h2>${selecionado.projeto} · ${selecionado.data.toLocaleDateString("pt-BR")}</h2>
+      <p><b>O que se votou:</b> ${selecionado.o_que}<br>
+         <b>Tipo de proposta:</b> ${selecionado.tipo}<br>
+         <b>Assunto:</b> ${selecionado.assunto}</p>
+      <p><b>Resumo do projeto:</b> ${selecionado.ementa ?? "—"}</p>
+      <p><b>Voto de ${dep.nome}:</b> ${selecionado.voto} · <b>Governo orientou:</b> ${selecionado.governo_orientou} ·
+         <b>Resultado:</b> ${selecionado.resultado}</p>
+    </div>`
+  : html`<p class="muted">Nenhum voto selecionado.</p>`
 ```
 
 <p class="muted">Votações nominais do plenário desde 2019. "O que se votou" e "Tipo de proposta" estão explicados em linguagem simples; veja a <a href="../metodologia">metodologia</a>.</p>

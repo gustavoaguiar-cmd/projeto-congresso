@@ -51,8 +51,11 @@ const filtradas = votacoes
 const busca = view(Inputs.search(filtradas, {placeholder: "Buscar projeto ou palavra (ex.: PL 2338, PEC, saúde)", format: (n) => `${fmt(n)} votações`}));
 ```
 
+Clique em uma linha para ver o resumo completo logo abaixo da tabela.
+
 ```js
-Inputs.table(busca, {
+const selecionada = view(Inputs.table(busca, {
+  multiple: false,
   columns: ["data", "projetos", "tipo", "o_que", "temas", "ementa", "orient_governo", "votosSim", "votosNao", "pct_seguiu"],
   header: {
     data: "Data", projetos: "Projeto", tipo: "Tipo de proposta", o_que: "O que se votou", temas: "Assunto",
@@ -63,7 +66,23 @@ Inputs.table(busca, {
   width: {ementa: 320, projetos: 160, o_que: 200, temas: 180},
   locale: "pt-BR",
   rows: 25
-})
+}));
+```
+
+```js
+// Detalhe da votação escolhida, com o texto inteiro (na tabela ele aparece cortado).
+selecionada
+  ? html`<div class="card">
+      <h2>${selecionada.projetos} · ${selecionada.data.toLocaleDateString("pt-BR", {timeZone: "UTC"})}</h2>
+      <p><b>O que se votou:</b> ${selecionada.o_que}<br>
+         <b>Tipo de proposta:</b> ${selecionada.tipo}<br>
+         <b>Assunto:</b> ${selecionada.temas}</p>
+      <p><b>Resumo do projeto:</b> ${selecionada.ementa ?? "—"}</p>
+      <p><b>Governo orientou:</b> ${selecionada.orient_governo ?? "não orientou"} ·
+         <b>Placar:</b> ${fmt(selecionada.votosSim)} Sim × ${fmt(selecionada.votosNao)} Não ·
+         <b>Seguiram o governo:</b> ${fmt(selecionada.pct_seguiu)}% dos deputados</p>
+    </div>`
+  : html`<p class="muted">Nenhuma votação selecionada.</p>`
 ```
 
 <p class="muted">O tipo de votação é identificado pelo texto da descrição oficial (aproximação). O assunto vem da classificação temática da própria Câmara. Quando a orientação do governo não foi registrada, usa-se o voto do Líder do Governo.</p>
