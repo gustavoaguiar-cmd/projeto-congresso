@@ -13,7 +13,6 @@ Como rodar:
 """
 
 import argparse
-import datetime
 import json
 import sys
 import time
@@ -21,7 +20,8 @@ from pathlib import Path
 
 import duckdb
 import httpx
-from tenacity import retry, stop_after_attempt, wait_exponential
+
+from coleta.comum import REPETIR, TEMPO, ano_fechado, pedir_json
 
 URL_ARQUIVO = "https://dadosabertos.camara.leg.br/arquivos/{tema}/csv/{tema}-{ano}.csv"
 URL_API = "https://dadosabertos.camara.leg.br/api/v2"
@@ -32,18 +32,10 @@ TEMAS = ["votacoes", "votacoesVotos", "votacoesOrientacoes", "votacoesProposicoe
 PASTA_CSV = Path("data/raw/camara")
 PASTA_PARQUET = Path("data/parquet/camara")
 
-# Tempo para abrir a conexão (connect) separado do tempo para receber os dados.
-# Um servidor fora do ar falha rápido; um arquivo grande ainda tem tempo de chegar.
-TEMPO = httpx.Timeout(120, connect=20)
-
 # Tempo máximo para um download inteiro. O timeout do httpx vale por pedaço:
 # um servidor que manda bytes a conta-gotas nunca estoura esse limite e
 # poderia travar a coleta por uma hora. Este limite vale para o arquivo todo.
 LIMITE_DOWNLOAD = 10 * 60  # 10 minutos
-
-# Até 5 tentativas, esperando 5s, 10s, 20s, 40s entre elas.
-REPETIR = retry(stop=stop_after_attempt(5), wait=wait_exponential(multiplier=5, max=120), reraise=True)
-
 
 def montar_url(tema: str, ano: int) -> str:
     """Devolve o endereço do arquivo de um tema num ano."""
@@ -76,18 +68,6 @@ def converter_para_parquet(csv: Path, parquet: Path) -> tuple[int, list[str]]:
 def data_mais_recente(parquet: Path) -> str:
     """Data da última votação do arquivo: mostra o atraso da fonte."""
     return str(duckdb.sql(f"SELECT max(data) FROM '{parquet}'").fetchall()[0][0])
-
-
-def ano_fechado(ano: int, hoje: datetime.date | None = None) -> bool:
-    """Um ano está "fechado" quando já passou e não estamos em janeiro do ano seguinte.
-
-    Arquivos de anos fechados não mudam mais (salvo correções raras), então
-    não precisamos baixá-los de novo a cada execução.
-    """
-    hoje = hoje or datetime.date.today()
-    if ano < hoje.year - 1:
-        return True
-    return ano == hoje.year - 1 and hoje.month > 1
 
 
 def coletar_votacoes(anos: list[int], forcar: bool = False) -> list[str]:
@@ -125,14 +105,6 @@ def coletar_votacoes(anos: list[int], forcar: bool = False) -> list[str]:
                 if tema == "votacoes":
                     print(f"    votação mais recente: {data_mais_recente(parquet)}")
     return falhas
-
-
-@REPETIR
-def pedir_json(cliente: httpx.Client, url: str, params: dict | None = None) -> dict:
-    """Faz um GET na API e devolve a resposta já convertida de JSON."""
-    resposta = cliente.get(url, params=params, headers={"Accept": "application/json"})
-    resposta.raise_for_status()
-    return resposta.json()
 
 
 def proxima_pagina(resposta: dict) -> str | None:

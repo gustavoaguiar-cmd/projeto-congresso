@@ -1,7 +1,7 @@
 # Coleta da Câmara + perfil dos dados. Roda quando você pedir (botão "Run workflow")
 # e guarda os arquivos Parquet como "artefato" para você baixar.
 
-name: Coletar Câmara
+name: Coletar Câmara e Senado
 
 on:
   workflow_dispatch:
@@ -32,6 +32,10 @@ jobs:
       - run: uv run python -m coleta.camara votacoes --anos ${{ inputs.anos }}
       - run: uv run python -m coleta.camara deputados
       - run: uv run python -m coleta.camara lideres
+
+      # Senado: votações, votos e orientações pela API, mês a mês.
+      - run: uv run python -m coleta.senado --anos ${{ inputs.anos }}
+      - run: uv run python -m transform.perfil_senado
 
       # Mostra os valores das colunas-chave, para escrevermos os cruzamentos.
       - run: uv run python -m transform.perfil
