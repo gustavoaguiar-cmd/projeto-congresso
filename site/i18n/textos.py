@@ -26,7 +26,7 @@ COMUNS = [
     ("Senador", "Senator", "Senador"),
     ("Município", "Municipality", "Municipio"),
     ("Total pago", "Total paid", "Total pagado"),
-    ("Emenda Pix", "\"Pix\" amendment", "Enmienda \"Pix\""),
+    ("Emenda Pix", "Pix amendment", "Enmienda Pix"),
     ("Finalidade definida", "Defined purpose", "Finalidad definida"),
     ("Quem recebeu", "Recipient", "Quién recibió"),
     ("Desde 2019", "Since 2019", "Desde 2019"),

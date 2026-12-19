@@ -42,12 +42,6 @@ function separar(path) {
   return m ? [m[1], m[2]] : ["pt", path];
 }
 
-// Caminho relativo até a raiz do site, a partir da página atual.
-function raizDe(path) {
-  const nivel = path.split("/").length - 2;
-  return nivel > 0 ? "../".repeat(nivel) : "./";
-}
-
 // Endereço público de uma página num idioma.
 function endereco(idioma, base) {
   const limpo = base.replace(/\/index$/, "/").replace(/\.html$/, "");
@@ -88,8 +82,9 @@ ${alternativos}
 
 function topo({path}) {
   const [idioma, base] = separar(path);
-  // Links relativos dentro do mesmo idioma: calculados pelo caminho sem o /en ou /es.
-  const raiz = raizDe(base);
+  // Links a partir da raiz do site (o Observable converte para relativos em cada página),
+  // dentro do mesmo idioma.
+  const raiz = idioma === "pt" ? "/" : `/${idioma}/`;
   const t = TEXTOS[idioma];
   const item = (href, texto) => `<a href="${raiz}${href}" class="${base === "/" + href ? "ativo" : ""}">${texto}</a>`;
   // Troca de idioma: a mesma página nos outros idiomas (endereços absolutos).
@@ -114,7 +109,7 @@ const rodape = ({path}) => {
   const [idioma, base] = separar(path);
   const t = TEXTOS[idioma];
   return `<div class="rodape">${t.rodape} ` +
-    `<a href="${raizDe(base)}sobre">${t.sobre}</a> · ` +
+    `<a href="${idioma === "pt" ? "/" : `/${idioma}/`}sobre">${t.sobre}</a> · ` +
     `<a href="https://github.com/gustavoaguiar-cmd/projeto-congresso">${t.codigo}</a> · ` +
     `<a href="mailto:${CONTATO}">${t.contato}</a></div>`;
 };
