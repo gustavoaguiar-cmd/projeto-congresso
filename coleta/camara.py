@@ -253,15 +253,19 @@ def coletar_temas() -> list[str]:
                 try:
                     baixar(cliente, montar_url("proposicoesTemas", ano), csv)
                 except httpx.HTTPError as erro:
-                    print(f"temas-{ano}: FALHOU. {type(erro).__name__}: {erro}")
                     falhas.append(f"temas-{ano}")
-                    continue
+                    if not csv.exists():
+                        print(f"temas-{ano}: FALHOU. {type(erro).__name__}: {erro}")
+                        continue
+                    print(f"temas-{ano}: download falhou; usando a cópia anterior")
             try:
                 converter_para_parquet(csv, PASTA_PARQUET / f"temas-{ano}.parquet")
             except duckdb.Error as erro:
                 print(f"temas-{ano}: conversão falhou: {erro}")
                 falhas.append(f"temas-{ano}")
-    colunas = duckdb.sql(f"DESCRIBE SELECT * FROM '{PASTA_PARQUET}/temas-{anos[-1]}.parquet'").fetchall()
+    colunas = duckdb.sql(
+        f"DESCRIBE SELECT * FROM read_parquet('{PASTA_PARQUET}/temas-*.parquet', union_by_name=true)"
+    ).fetchall()
     print(f"temas: colunas {', '.join(c[0] for c in colunas)}")
     # Falta de tema não deve parar a atualização: o voto continua valendo sem o assunto.
     if falhas:
