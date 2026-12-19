@@ -507,6 +507,50 @@ def main() -> None:
     """)
 
 
+    # Conferência geral: dinheiro de cada deputado aplicado fora do estado dele.
+    # Emenda individual quase sempre vai para o próprio estado; o que sobra aqui
+    # é para olhar à mão (pode ser legítimo, como hospitais de referência nacional).
+    print("\n=== Deputados com mais dinheiro aplicado fora do próprio estado ===")
+    con.sql(f"""
+        WITH uf_dep AS (
+            SELECT DISTINCT ON (deputado_id) deputado_id, uf FROM '{PAINEL}/governismo.parquet'
+            ORDER BY deputado_id, governo DESC
+        ),
+        fora AS (
+            SELECT p.parlamentar_id, d.uf AS uf_deputado,
+                   sum(p.valor) AS total,
+                   sum(p.valor) FILTER (WHERE p.uf_aplicacao IS NOT NULL AND p.uf_aplicacao <> d.uf) AS fora
+            FROM pagamentos_local p JOIN uf_dep d ON d.deputado_id = p.parlamentar_id
+            WHERE p.casa = 'camara'
+            GROUP BY 1, 2
+        )
+        SELECT parlamentar_id, uf_deputado, round(total / 1e6, 1) AS total_mi,
+               round(coalesce(fora, 0) / 1e6, 1) AS fora_mi,
+               round(100 * coalesce(fora, 0) / total, 1) AS pct_fora
+        FROM fora ORDER BY pct_fora DESC LIMIT 15
+    """).show()
+    con.sql(f"""
+        WITH uf_dep AS (
+            SELECT DISTINCT ON (deputado_id) deputado_id, uf FROM '{PAINEL}/governismo.parquet'
+            ORDER BY deputado_id, governo DESC
+        )
+        SELECT round(100 * sum(p.valor) FILTER (WHERE p.uf_aplicacao IS NOT NULL AND p.uf_aplicacao <> d.uf)
+                     / sum(p.valor), 2) AS pct_fora_do_estado_geral
+        FROM pagamentos_local p JOIN uf_dep d ON d.deputado_id = p.parlamentar_id
+        WHERE p.casa = 'camara'
+    """).show()
+    print("Principais favorecidos fora do estado do deputado:")
+    con.sql(f"""
+        WITH uf_dep AS (
+            SELECT DISTINCT ON (deputado_id) deputado_id, uf FROM '{PAINEL}/governismo.parquet'
+            ORDER BY deputado_id, governo DESC
+        )
+        SELECT p.favorecido, p.natureza, p.origem_local, round(sum(p.valor) / 1e6, 1) AS mi
+        FROM pagamentos_local p JOIN uf_dep d ON d.deputado_id = p.parlamentar_id
+        WHERE p.casa = 'camara' AND p.uf_aplicacao IS NOT NULL AND p.uf_aplicacao <> d.uf
+        GROUP BY 1, 2, 3 ORDER BY 4 DESC LIMIT 15
+    """).show(max_width=200)
+
     # 4. Total por estado onde o dinheiro foi aplicado e governo (todas as emendas, não só individuais).
     con.sql(f"""
         CREATE TABLE todos_pagamentos AS
