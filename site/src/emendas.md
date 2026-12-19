@@ -41,17 +41,27 @@ Nesta página, o cruzamento com os votos usa só as **individuais**, porque são
 ```js
 const res = modelo.find((m) => m.governo === governo.presidente);
 const coef = (nome, variavel) => res?.modelos?.[nome]?.find((c) => c.variavel === variavel);
-const antes = coef("recebeu", "recebeu_mes_anterior");
-const depois = coef("recebeu", "recebeu_mes_seguinte");
-const antesMi = coef("milhoes", "mi_mes_anterior");
-const pp = (x) => `${x > 0 ? "+" : ""}${x.toLocaleString("pt-BR", {maximumFractionDigits: 1})}`;
+const mi = {antes: coef("milhoes", "mi_mes_anterior"), controle: coef("milhoes", "mi_mes_seguinte")};
+const sn = {antes: coef("recebeu", "recebeu_mes_anterior"), controle: coef("recebeu", "recebeu_mes_seguinte")};
+const num1 = (x, casas = 1) => x.toLocaleString("pt-BR", {maximumFractionDigits: casas});
+const pp = (x, casas = 1) => `${x > 0 ? "+" : ""}${num1(x, casas)}`;
+// "Claro" = o intervalo de confiança de 95% não inclui o zero.
 const claro = (c) => c && (c.ic95_pp[0] > 0 || c.ic95_pp[1] < 0);
-// Frase em linguagem simples a partir dos números do modelo (sempre como associação).
-const leitura = !antes ? null
-  : !claro(antes) ? "Não encontramos diferença clara: depois de receber pagamento de emenda, o mesmo deputado votou com o governo na mesma proporção de sempre."
-  : claro(depois) ? "Os números mudam depois de pagamentos, mas o teste de controle (pagamento do mês seguinte) também aparece. Isso indica que outra coisa explica o padrão, não necessariamente o dinheiro."
-  : antes.efeito_pp > 0 ? "No mês seguinte a um pagamento de emenda, o mesmo deputado votou com o governo com mais frequência do que nos outros meses, e o teste de controle não mostrou o mesmo padrão."
-  : "No mês seguinte a um pagamento de emenda, o mesmo deputado votou com o governo com menos frequência do que nos outros meses.";
+// Frase principal em linguagem simples, a partir da medida por valor pago (sempre como associação).
+const leitura = !mi.antes ? null
+  : !claro(mi.antes) ? "Não encontramos associação clara: o valor de emenda pago no mês anterior não muda, de forma consistente, a frequência com que o mesmo deputado vota com o governo."
+  : claro(mi.controle) ? "Há um padrão ligado aos pagamentos, mas o teste de controle (pagamento do mês seguinte) também aparece. Outra coisa pode explicar o padrão, não necessariamente o dinheiro."
+  : mi.antes.efeito_pp > 0
+    ? `Quanto mais emenda o deputado recebeu no mês anterior, mais ele votou com o governo, comparado com ele mesmo nos outros meses: cerca de ${pp(mi.antes.efeito_pp, 2)} ponto percentual a cada R$ 1 milhão (R$ 10 milhões ≈ ${pp(10 * mi.antes.efeito_pp)} pontos). O teste de controle não mostra o mesmo padrão.`
+    : `Quanto mais emenda o deputado recebeu no mês anterior, menos ele votou com o governo, comparado com ele mesmo nos outros meses: cerca de ${pp(mi.antes.efeito_pp, 2)} ponto percentual a cada R$ 1 milhão.`;
+const leituraSimNao = !sn.antes ? null
+  : (claro(sn.antes)
+      ? `Olhando só se recebeu algum valor no mês anterior (sim ou não), a diferença é de ${pp(sn.antes.efeito_pp)} pontos.`
+      : "Olhando só se recebeu algum valor no mês anterior (sim ou não), sem considerar quanto, não há diferença clara.")
+    + (claro(sn.controle) ? " Nessa medida o teste de controle deu diferente de zero, o que pede cautela na leitura." : "");
+const cartao = (rotulo, c, casas = 1) => html`<div class="numero"><div class="rotulo">${rotulo}</div>
+  <div class="valor">${pp(c.efeito_pp, casas)} p.p.</div>
+  <div class="nota">margem de ${pp(c.ic95_pp[0], casas)} a ${pp(c.ic95_pp[1], casas)}${claro(c) ? "" : " · inclui o zero"}</div></div>`;
 ```
 
 ```js
@@ -59,18 +69,14 @@ display(!res
   ? html`<div class="vazio">O modelo ainda não rodou para este período.</div>`
   : html`<div class="resultado">
       <p class="frase">${leitura}</p>
+      <p>${leituraSimNao}</p>
       <div class="numeros">
-        <div class="numero"><div class="rotulo">Mudança no % de votos com o governo, no mês depois de um pagamento</div>
-          <div class="valor">${pp(antes.efeito_pp)} p.p.</div>
-          <div class="nota">margem de ${pp(antes.ic95_pp[0])} a ${pp(antes.ic95_pp[1])}</div></div>
-        <div class="numero"><div class="rotulo">Teste de controle: pagamento do mês seguinte (deveria dar perto de zero)</div>
-          <div class="valor">${pp(depois.efeito_pp)} p.p.</div>
-          <div class="nota">margem de ${pp(depois.ic95_pp[0])} a ${pp(depois.ic95_pp[1])}</div></div>
-        <div class="numero"><div class="rotulo">A cada R$ 1 milhão a mais pago no mês anterior</div>
-          <div class="valor">${pp(antesMi.efeito_pp)} p.p.</div>
-          <div class="nota">margem de ${pp(antesMi.ic95_pp[0])} a ${pp(antesMi.ic95_pp[1])}</div></div>
+        ${cartao("A cada R$ 1 milhão a mais pago no mês anterior à votação", mi.antes, 2)}
+        ${cartao("Teste de controle: R$ 1 milhão pago no mês seguinte (deveria dar perto de zero)", mi.controle, 2)}
+        ${cartao("Recebeu algum valor no mês anterior (sim ou não)", sn.antes)}
+        ${cartao("Teste de controle da medida sim ou não", sn.controle)}
       </div>
-      <p class="muted">Base: ${fmt(res.votos)} votos de ${fmt(res.deputados)} deputados em votações em que o governo orientou. Em ${fmt(res.pct_votos_com_pagamento_no_mes_anterior)}% desses votos o deputado tinha recebido algum pagamento no mês anterior. "p.p." = pontos percentuais; a margem é o intervalo de confiança de 95%.</p>
+      <p class="muted">Base: ${fmt(res.votos)} votos de ${fmt(res.deputados)} deputados em votações em que o governo orientou; ${fmt(res.pct_seguiu)}% deles seguiram a orientação. Em ${fmt(res.pct_votos_com_pagamento_no_mes_anterior)}% dos votos o deputado tinha recebido algum pagamento no mês anterior. "p.p." = pontos percentuais; a margem é o intervalo de confiança de 95% (se inclui o zero, não dá para dizer que há diferença).</p>
     </div>`);
 ```
 

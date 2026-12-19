@@ -127,6 +127,26 @@ def ligar_autores() -> list[tuple]:
         GROUP BY 1
     """).fetchall()
     pessoas = candidatos()
+
+    # Para separar homônimos: em que legislaturas cada autor propôs emendas
+    # (o código da emenda começa pelo ano do Orçamento; a emenda é proposta no ano anterior)
+    # e em que legislaturas cada candidato tinha mandato.
+    leg_autor = defaultdict(set)
+    for cod, leg in duckdb.sql(f"""
+        SELECT DISTINCT "Código do Autor da Emenda",
+               56 + floor((regexp_extract("Código da Emenda", '^(20\\d\\d)', 1)::INT - 1 - 2019) / 4)::INT
+        FROM '{EMENDAS}/emendas.parquet'
+        WHERE "Tipo de Emenda" ILIKE 'Emenda Individual%'
+          AND regexp_matches("Código da Emenda", '^20\\d\\d')
+    """).fetchall():
+        leg_autor[cod].add(leg)
+    leg_pessoa = defaultdict(set)
+    for casa, pid, leg in duckdb.sql(f"""
+        SELECT 'camara', id::BIGINT, idLegislatura FROM '{CAMARA}/deputados_legislaturas.parquet'
+        UNION SELECT 'senado', senador_id, legislatura FROM '{SENADO}/senadores.parquet'
+    """).fetchall():
+        leg_pessoa[(casa, pid)].add(leg)
+
     por_nome = defaultdict(set)
     for p in pessoas:
         for n in p["nomes"]:
@@ -173,6 +193,11 @@ def ligar_autores() -> list[tuple]:
         ultimo = set()
         for metodo, tentar in tentativas:
             achados = tentar(nome)
+            if achados and not resolvido(achados):
+                # Homônimos: fica só quem tinha mandato quando a emenda foi proposta.
+                no_periodo = {a for a in achados if leg_pessoa[a] & leg_autor[codigo]}
+                if no_periodo and resolvido(no_periodo):
+                    achados, metodo = no_periodo, metodo + ", homônimo separado pelo mandato"
             if achados and resolvido(achados):
                 if len(achados) == 2:
                     metodo += " (deputado e senador)"

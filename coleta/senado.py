@@ -172,11 +172,11 @@ def coletar_senadores(legislaturas: list[int]) -> None:
 def main() -> None:
     parser = argparse.ArgumentParser(description="Coleta votações do Senado.")
     parser.add_argument("--anos", type=int, nargs="+")
-    parser.add_argument("--senadores", action="store_true", help="coleta a lista de senadores (legislaturas 56 e 57)")
+    parser.add_argument("--senadores", action="store_true", help="coleta a lista de senadores (legislaturas 55 a 57)")
     parser.add_argument("--forcar", action="store_true", help="baixa de novo mesmo os anos fechados")
     args = parser.parse_args()
     if args.senadores:
-        coletar_senadores([56, 57])
+        coletar_senadores([55, 56, 57])
         return
 
     falhas = coletar(args.anos, args.forcar)
