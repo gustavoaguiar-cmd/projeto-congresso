@@ -40,7 +40,25 @@ O projeto é mantido por uma pessoa, no tempo livre, e se sustenta com ajuda vol
 <p><b>Contas abertas.</b> Tudo o que entra e sai fica registrado no arquivo <a href="https://github.com/gustavoaguiar-cmd/projeto-congresso/blob/main/FINANCAS.md">FINANCAS.md</a>, atualizado todo mês.</p>
 </div>
 
-<div class="cartao breve"><h3>Como doar</h3><p>A chave Pix do projeto será publicada aqui em breve.</p></div>
+```js
+const pixCodigo = "00020126530014BR.GOV.BCB.PIX0131contato@projetocongresso.com.br5204000053039865802BR5925Gustavo de Antonio Aguiar6009SAO PAULO621405109zcqyVVnrG6304A056";
+const botaoCopiar = html`<button class="botao cheio" type="button">Copiar código Pix</button>`;
+botaoCopiar.onclick = async () => {
+  try { await navigator.clipboard.writeText(pixCodigo); botaoCopiar.textContent = "Código copiado!"; }
+  catch { botaoCopiar.textContent = "Selecione o código abaixo e copie"; }
+};
+```
+
+<div class="pix">
+  <div class="pix-qr"><img src="./pix-qr.svg" alt="QR code do Pix de doação ao Projeto Congresso" width="220" height="220"></div>
+  <div class="pix-texto">
+    <h3>Doe por Pix</h3>
+    <p><b>Chave (e-mail):</b> contato@projetocongresso.com.br<br><b>Titular:</b> Gustavo de Antonio Aguiar, mantenedor do projeto</p>
+    <p>Aponte a câmera do app do seu banco para o QR code ou use o "Pix copia e cola". O valor é livre.</p>
+    ${botaoCopiar}
+    <details><summary>Ver o código "copia e cola"</summary><code class="pix-codigo">${pixCodigo}</code></details>
+  </div>
+</div>
 
 ## Contato
 

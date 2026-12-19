@@ -174,3 +174,13 @@ a.cartao:hover { border-color: var(--primaria); }
   table.tabela.tabela-fixa td { display: table-cell; padding: 0.4rem; font-size: 0.82rem; }
   .tabela-rolagem:has(.tabela-fixa) { overflow-x: auto; }
 }
+
+/* Doação por Pix */
+.pix { display: flex; flex-wrap: wrap; gap: 1.2rem 1.6rem; align-items: center; border: 1px solid var(--primaria); background: #fff; border-radius: 16px; padding: 1.1rem 1.3rem; margin: 1rem 0; }
+.pix-qr img { display: block; width: 220px; height: 220px; }
+.pix-texto { flex: 1 1 260px; }
+.pix-texto h3 { margin: 0 0 0.4rem; }
+.pix-texto button.botao { cursor: pointer; border: 0; font: inherit; }
+.pix-codigo { display: block; word-break: break-all; font-size: 0.78rem; background: var(--fundo-suave); padding: 0.5rem; border-radius: 8px; margin-top: 0.4rem; }
+.faixa-apoio .botao.vazado { color: var(--primaria); border-color: var(--primaria); background: #fff; }
+.pix-texto button.botao { font-weight: 650; }

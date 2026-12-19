@@ -62,3 +62,13 @@ def test_falha_da_api_mantem_copia_anterior(tmp_path):
     assert bruto.read_text() == "velho\n"  # a cópia anterior não foi estragada
     bruto.unlink()
     assert gravar_jsonl(bruto, falha) is False  # sem cópia anterior, a falha aparece
+
+
+def test_codigo_pix_publicado_e_valido():
+    from pathlib import Path
+
+    from publicar.pix import crc16
+
+    codigo = Path("seeds/pix.txt").read_text().strip()
+    assert crc16(codigo[:-4]) == codigo[-4:]
+    assert "contato@projetocongresso.com.br" in codigo

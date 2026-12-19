@@ -23,6 +23,7 @@ dependencies = [
 dev = [
     "pytest>=8",     # roda os testes automatizados
     "ruff>=0.6",     # confere o estilo e erros comuns no código
+    "segno>=1.6.6",
 ]
 
 [tool.pytest.ini_options]
