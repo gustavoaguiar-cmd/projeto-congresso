@@ -22,6 +22,7 @@ jobs:
       # O texto digitado no botão chega aqui em inputs.anos.
       - run: uv run python -m coleta.camara votacoes --anos ${{ inputs.anos }}
       - run: uv run python -m coleta.camara deputados
+      - run: uv run python -m coleta.camara lideres
 
       # Mostra os valores das colunas-chave, para escrevermos os cruzamentos.
       - run: uv run python -m transform.perfil

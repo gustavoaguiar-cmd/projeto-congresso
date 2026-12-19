@@ -35,6 +35,28 @@ CONSULTAS = {
         FROM {tabela('votacoesProposicoes')} p
         WHERE p.idVotacao IN (SELECT DISTINCT idVotacao FROM {tabela('votacoesVotos')})
         GROUP BY 1 ORDER BY 2 DESC""",
+    "Cobertura da orientação do governo por ano (plenário, nominais)": f"""
+        WITH nominais AS (SELECT DISTINCT idVotacao FROM {tabela('votacoesVotos')}),
+        plen AS (
+            SELECT v.id, year(v.data) ano FROM {tabela('votacoes')} v
+            JOIN nominais n ON n.idVotacao = v.id WHERE v.siglaOrgao = 'PLEN'
+        ),
+        ori AS (SELECT idVotacao, bool_or(siglaBancada = 'Governo') tem_gov, count(*) n
+                FROM {tabela('votacoesOrientacoes')} GROUP BY 1)
+        SELECT ano, count(*) nominais,
+               count(ori.idVotacao) com_alguma_orientacao,
+               count(*) FILTER (WHERE tem_gov) com_governo
+        FROM plen LEFT JOIN ori ON ori.idVotacao = plen.id
+        GROUP BY 1 ORDER BY 1""",
+    "Bancadas com nome parecido com governo/líder": f"""
+        SELECT siglaBancada, min(year(v.data)) de, max(year(v.data)) ate, count(*) n
+        FROM {tabela('votacoesOrientacoes')} o JOIN {tabela('votacoes')} v ON v.id = o.idVotacao
+        WHERE siglaBancada ILIKE '%gov%' OR siglaBancada ILIKE '%lid%' OR siglaBancada ILIKE '%maioria%'
+        GROUP BY 1 ORDER BY 4 DESC""",
+    "Colunas de lideres": "DESCRIBE SELECT * FROM read_parquet('data/parquet/camara/lideres.parquet')",
+    "Líderes do Governo": """
+        SELECT * FROM read_parquet('data/parquet/camara/lideres.parquet') t
+        WHERE lower(t::VARCHAR) LIKE '%governo%' LIMIT 20""",
 }
 
 

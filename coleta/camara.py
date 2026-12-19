@@ -139,6 +139,30 @@ def coletar_deputados(desde: int, ate: int) -> list[str]:
     return []
 
 
+def coletar_lideres(legislaturas: list[int]) -> list[str]:
+    """Líderes e vice-líderes de cada bancada (inclusive Governo) por legislatura."""
+    PASTA_CSV.mkdir(parents=True, exist_ok=True)
+    PASTA_PARQUET.mkdir(parents=True, exist_ok=True)
+    bruto = PASTA_CSV / "lideres.jsonl"
+    with httpx.Client(timeout=TEMPO, follow_redirects=True) as cliente, bruto.open("w") as saida:
+        for legislatura in legislaturas:
+            url = f"{URL_API}/legislaturas/{legislatura}/lideres"
+            params = {"itens": 100}
+            quantos = 0
+            while url:
+                resposta = pedir_json(cliente, url, params)
+                for lider in resposta["dados"]:
+                    lider["idLegislatura"] = legislatura  # anotamos de qual legislatura veio
+                    saida.write(json.dumps(lider, ensure_ascii=False) + "\n")
+                    quantos += 1
+                url = proxima_pagina(resposta)
+                params = None
+            print(f"líderes legislatura {legislatura}: {quantos} registros")
+    parquet = PASTA_PARQUET / "lideres.parquet"
+    duckdb.sql(f"COPY (SELECT * FROM read_json('{bruto}')) TO '{parquet}' (FORMAT parquet)")
+    return []
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description="Coleta dados da Câmara.")
     # Subcomandos: cada tipo de coleta tem os seus próprios argumentos.
@@ -151,11 +175,16 @@ def main() -> None:
     p_dep.add_argument("--desde", type=int, default=47, help="1ª legislatura (47 = 1983)")
     p_dep.add_argument("--ate", type=int, default=57, help="última legislatura (57 = 2023-2027)")
 
+    p_lid = sub.add_parser("lideres", help="líderes de bancada por legislatura (API)")
+    p_lid.add_argument("--legislaturas", type=int, nargs="+", default=[56, 57])
+
     args = parser.parse_args()
     if args.comando == "votacoes":
         falhas = coletar_votacoes(args.anos)
-    else:
+    elif args.comando == "deputados":
         falhas = coletar_deputados(args.desde, args.ate)
+    else:
+        falhas = coletar_lideres(args.legislaturas)
 
     if falhas:
         print(f"\nArquivos com falha: {', '.join(falhas)}")
