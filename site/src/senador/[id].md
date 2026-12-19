@@ -41,6 +41,8 @@ ${sen.por_governo.map((g) => html`<div class="cartao">
 </div>`)}
 </div>
 
+<a id="destinos"></a>
+
 ## Para onde foi o dinheiro
 
 ```js
@@ -90,14 +92,15 @@ const linhas = sen.votos.map(([id, voto, alin]) => {
       : alin === "presente sem votar" ? "— presente, sem votar"
       : voto ?? "—",
     orient_governo: v.orient_governo,
-    resultado: explicar(alinhamento, alin)
+    resultado: explicar(alinhamento, alin),
+    alin
   };
 });
 ```
 
 ```js
 const filtro = view(barraFiltros({
-  resultado: Inputs.select(["Todos", "Votou como o governo orientou", "Votou contra a orientação do governo", "Votação secreta", "Ausente ou licenciado"], {label: "Em relação ao governo"})
+  resultado: Inputs.select(["Todos", alinhamento["seguiu"], alinhamento["contrariou"], alinhamento["voto secreto"], alinhamento["ausente ou licenciado"]], {label: "Em relação ao governo"})
 }));
 ```
 

@@ -184,3 +184,9 @@ a.cartao:hover { border-color: var(--primaria); }
 .pix-codigo { display: block; word-break: break-all; font-size: 0.78rem; background: var(--fundo-suave); padding: 0.5rem; border-radius: 8px; margin-top: 0.4rem; }
 .faixa-apoio .botao.vazado { color: var(--primaria); border-color: var(--primaria); background: #fff; }
 .pix-texto button.botao { font-weight: 650; }
+
+/* Troca de idioma no topo */
+.topo .idiomas { display: flex; gap: 0.1rem; flex-shrink: 0; }
+.topo .idiomas a { font-size: 0.78rem; font-weight: 650; color: var(--tinta-suave); text-decoration: none; padding: 0.25rem 0.4rem; border-radius: 6px; }
+.topo .idiomas a.ativo { background: var(--fundo-suave); color: var(--tinta); }
+@media (max-width: 640px) { .topo .idiomas a { padding: 0.2rem 0.25rem; font-size: 0.72rem; } }

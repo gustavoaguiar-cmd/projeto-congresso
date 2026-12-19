@@ -45,6 +45,7 @@ const mi = {antes: coef("milhoes", "mi_mes_anterior"), mes: coef("milhoes", "mi_
 const sn = {antes: coef("recebeu", "recebeu_mes_anterior"), mes: coef("recebeu", "recebeu_no_mes"), controle: coef("recebeu", "recebeu_mes_seguinte")};
 const num1 = (x, casas = 1) => x.toLocaleString("pt-BR", {maximumFractionDigits: casas});
 const pp = (x, casas = 1) => `${x > 0 ? "+" : ""}${num1(x, casas)}`;
+const ATE = " a "; // "de 1 a 3", entre os dois números de um intervalo
 // "Claro" = o intervalo de confiança de 95% não inclui o zero.
 const claro = (c) => c && (c.ic95_pp[0] > 0 || c.ic95_pp[1] < 0);
 const robustez = res?.robustez ?? [];
@@ -66,7 +67,7 @@ const leituraRobustez = !robustez.length ? null
   : `O resultado do mês anterior continua positivo e claro em ${robustosPos} de ${robustez.length} versões alternativas do modelo (veja a tabela abaixo).`;
 const cartao = (rotulo, c, casas = 1) => html`<div class="numero"><div class="rotulo">${rotulo}</div>
   <div class="valor">${pp(c.efeito_pp, casas)} p.p.</div>
-  <div class="nota">margem de ${pp(c.ic95_pp[0], casas)} a ${pp(c.ic95_pp[1], casas)}${claro(c) ? "" : " · inclui o zero"}</div></div>`;
+  <div class="nota">margem de ${pp(c.ic95_pp[0], casas)}${ATE}${pp(c.ic95_pp[1], casas)}${claro(c) ? "" : " · inclui o zero"}</div></div>`;
 ```
 
 ```js
@@ -90,8 +91,25 @@ display(!res
 <summary>Todos os números do modelo e os testes de robustez</summary>
 
 ```js
-const linhaCoef = (c) => html`<tr><td>${c.descricao}</td><td class="num">${pp(c.efeito_pp, 2)}</td>
-  <td class="num">${pp(c.ic95_pp[0], 2)} a ${pp(c.ic95_pp[1], 2)}</td><td class="num">${c.p_valor.toLocaleString("pt-BR")}</td></tr>`;
+// Textos das linhas (ficam aqui, e não no arquivo do modelo, para poderem ser traduzidos).
+const descCoef = {
+  mi_mes_anterior: "R$ 1 milhão a mais pago no mês anterior à votação",
+  mi_no_mes: "R$ 1 milhão a mais pago no mesmo mês da votação",
+  mi_mes_seguinte: "R$ 1 milhão a mais pago no mês seguinte (controle)",
+  recebeu_mes_anterior: "Recebeu pagamento no mês anterior à votação",
+  recebeu_no_mes: "Recebeu pagamento no mesmo mês da votação",
+  recebeu_mes_seguinte: "Recebeu pagamento no mês seguinte (controle)"
+};
+const descRobustez = {
+  erro_duas_vias: "Erro-padrão agrupado por deputado e por mês",
+  deputado_ano: "Cada deputado comparado com ele mesmo dentro de cada ano",
+  partido_votacao: "Comparação só entre colegas do mesmo partido na mesma votação",
+  log: "Valor em escala logarítmica",
+  sem_primeiro_ano: "Sem o primeiro ano de cada legislatura (2019 e 2023)",
+  sem_meses_extremos: "Valores mensais limitados ao percentil 99"
+};
+const linhaCoef = (c) => html`<tr><td>${descCoef[c.variavel] ?? c.descricao}</td><td class="num">${pp(c.efeito_pp, 2)}</td>
+  <td class="num">${pp(c.ic95_pp[0], 2)}${ATE}${pp(c.ic95_pp[1], 2)}</td><td class="num">${c.p_valor.toLocaleString("pt-BR")}</td></tr>`;
 display(!res ? "" : html`
   <p><b>Modelo principal</b> (efeito fixo de deputado e de votação; erro agrupado por deputado):</p>
   <div class="tabela-rolagem"><table class="tabela tabela-fixa">
@@ -101,9 +119,9 @@ display(!res ? "" : html`
   <p><b>Versões alternativas</b> (medida em R$ milhões; cada linha muda uma escolha do modelo):</p>
   <div class="tabela-rolagem"><table class="tabela tabela-fixa">
     <thead><tr><th>Versão</th><th>Mês anterior (p.p.)</th><th>Controle: mês seguinte (p.p.)</th></tr></thead>
-    <tbody>${robustez.map((r) => html`<tr><td>${r.descricao}</td>
-      <td class="num">${pp(r.mes_anterior.efeito_pp, 2)} (${pp(r.mes_anterior.ic95_pp[0], 2)} a ${pp(r.mes_anterior.ic95_pp[1], 2)})</td>
-      <td class="num">${pp(r.controle.efeito_pp, 2)} (${pp(r.controle.ic95_pp[0], 2)} a ${pp(r.controle.ic95_pp[1], 2)})</td></tr>`)}</tbody>
+    <tbody>${robustez.map((r) => html`<tr><td>${descRobustez[r.nome] ?? r.descricao}</td>
+      <td class="num">${pp(r.mes_anterior.efeito_pp, 2)} (${pp(r.mes_anterior.ic95_pp[0], 2)}${ATE}${pp(r.mes_anterior.ic95_pp[1], 2)})</td>
+      <td class="num">${pp(r.controle.efeito_pp, 2)} (${pp(r.controle.ic95_pp[0], 2)}${ATE}${pp(r.controle.ic95_pp[1], 2)})</td></tr>`)}</tbody>
   </table></div>
   <p class="muted">Na versão em escala logarítmica e na versão com valores limitados, o efeito não é "por R$ 1 milhão"; compare só o sinal e se o intervalo inclui o zero.</p>`);
 ```
@@ -126,7 +144,7 @@ const evento = res?.evento ?? [];
     Plot.ruleY([0], {stroke: "#94a3b8"}),
     Plot.ruleX(evento, {x: "mes", y1: (d) => d.ic95_pp[0], y2: (d) => d.ic95_pp[1], stroke: "#0f766e", strokeWidth: 2}),
     Plot.dot(evento, {x: "mes", y: "efeito_pp", r: 5, fill: "#0f766e", tip: true,
-      title: (d) => `Pagamento no mês ${d.mes > 0 ? "+" : ""}${d.mes}: ${pp(d.efeito_pp, 2)} p.p. (de ${pp(d.ic95_pp[0], 2)} a ${pp(d.ic95_pp[1], 2)})`})
+      title: (d) => `Pagamento no mês ${d.mes > 0 ? "+" : ""}${d.mes}: ${pp(d.efeito_pp, 2)} p.p. (de ${pp(d.ic95_pp[0], 2)}${ATE}${pp(d.ic95_pp[1], 2)})`})
   ]
 }))}</div>
 
@@ -201,8 +219,10 @@ const medida = view(Inputs.radio(["Por habitante", "Valor total"], {label: "Most
 ```js
 const temPop = estados.some((d) => d.populacao);
 const porHab = medida === "Por habitante" && temPop;
+// O arquivo traz um código por tipo; aqui vira o nome mostrado.
+const nomeTipo = {individual: "Individual", bancada: "Bancada estadual", comissao: "Comissão", relator: "Relator", outras: "Outras"};
 const ufs = estados.filter((d) => d.governo === governo.mandato)
-  .map((d) => ({...d, valor: porHab ? d.reais_por_habitante : d.pago_mi}));
+  .map((d) => ({...d, tipo: nomeTipo[d.tipo] ?? d.tipo, valor: porHab ? d.reais_por_habitante : d.pago_mi}));
 const ordemUf = d3.groupSort(ufs, (v) => -d3.sum(v, (d) => d.valor), (d) => d.uf);
 const anoPop = estados.find((d) => d.ano_populacao)?.ano_populacao;
 ```
@@ -211,7 +231,7 @@ const anoPop = estados.find((d) => d.ano_populacao)?.ano_populacao;
   width, height: Math.max(420, ordemUf.length * 18), marginLeft: 40,
   x: {label: porHab ? "Reais por habitante →" : "Pago (R$ milhões) →", grid: true},
   y: {label: null, domain: ordemUf},
-  color: {legend: true, domain: ["Individual", "Bancada estadual", "Comissão", "Relator", "Outras"],
+  color: {legend: true, domain: Object.values(nomeTipo),
           range: ["#0f766e", "#5eead4", "#f59e0b", "#94a3b8", "#cbd5e1"]},
   marks: [
     Plot.barX(ufs, {x: "valor", y: "uf", fill: "tipo", tip: true,

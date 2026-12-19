@@ -32,6 +32,8 @@ O projeto é mantido por uma pessoa, no tempo livre, e se sustenta com ajuda vol
 - **Divulgação.** Compartilhe uma página que tenha ajudado você a entender algo.
 - **Doação.** Ajuda a pagar o domínio e os serviços e a manter o projeto atualizado.
 
+<a id="doacoes"></a>
+
 ## Doações
 
 <div class="explica">

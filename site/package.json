@@ -3,8 +3,8 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "dev": "observable preview",
-    "build": "observable build"
+    "dev": "python3 i18n/gerar.py && observable preview",
+    "build": "python3 i18n/gerar.py && observable build"
   },
   "dependencies": {
     "@observablehq/framework": "^1.13.0"

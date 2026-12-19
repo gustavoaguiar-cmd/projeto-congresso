@@ -20,11 +20,11 @@ duckdb.sql(f"""
     base AS (
     SELECT uf, governo,
            CASE
-             WHEN tipo_emenda ILIKE 'Emenda Individual%' THEN 'Individual'
-             WHEN tipo_emenda ILIKE '%Bancada%' THEN 'Bancada estadual'
-             WHEN tipo_emenda ILIKE '%Comiss%' THEN 'Comissão'
-             WHEN tipo_emenda ILIKE '%Relator%' THEN 'Relator'
-             ELSE 'Outras'
+             WHEN tipo_emenda ILIKE 'Emenda Individual%' THEN 'individual'
+             WHEN tipo_emenda ILIKE '%Bancada%' THEN 'bancada'
+             WHEN tipo_emenda ILIKE '%Comiss%' THEN 'comissao'
+             WHEN tipo_emenda ILIKE '%Relator%' THEN 'relator'
+             ELSE 'outras'
            END AS tipo,
            round(sum(total_pago) / 1e6, 1) AS pago_mi
     FROM '{PAINEL}/emendas_uf.parquet'

@@ -43,6 +43,8 @@ ${dep.por_governo.map((g) => html`<div class="cartao">
 </div>`)}
 </div>
 
+<a id="destinos"></a>
+
 ## Para onde foi o dinheiro
 
 ```js
@@ -88,7 +90,8 @@ const linhas = dep.votos.map(([id, voto, alin]) => {
     ementa: v.ementa,
     voto,
     orient_governo: v.orient_governo,
-    resultado: explicar(alinhamento, alin)
+    resultado: explicar(alinhamento, alin),
+    alin
   };
 });
 const assuntos = [...new Set(linhas.flatMap((d) => (d.temas === "—" ? [] : d.temas.split(" · "))))].sort();
@@ -97,7 +100,7 @@ const assuntos = [...new Set(linhas.flatMap((d) => (d.temas === "—" ? [] : d.t
 ```js
 const filtro = view(barraFiltros({
   assunto: Inputs.select(["Todos", ...assuntos], {label: "Assunto"}),
-  resultado: Inputs.select(["Todos", "Votou como o governo orientou", "Votou contra a orientação do governo"], {label: "Em relação ao governo"}),
+  resultado: Inputs.select(["Todos", alinhamento["seguiu"], alinhamento["contrariou"]], {label: "Em relação ao governo"}),
   oQue: Inputs.select(["Todos", ...Object.values(tipoVotacao)], {label: "O que se votou"})
 }));
 ```

@@ -1,3 +1,5 @@
+import {t, LOCALE, IDIOMA} from "./i18n.js";
+
 // Explicações em linguagem simples, usadas em todas as páginas.
 
 // O que foi votado em cada votação nominal.
@@ -37,13 +39,21 @@ export const alinhamento = {
   "presente sem votar": "Presente, sem votar"
 };
 
+// Os textos acima são traduzidos para o idioma da página.
+for (const mapa of [tipoVotacao, tipoProjeto, alinhamento]) {
+  for (const chave of Object.keys(mapa)) mapa[chave] = t(mapa[chave]);
+}
+
 export const explicar = (mapa, chave) => mapa[chave] ?? chave ?? "—";
 
 // Rótulo do período de governo: "2023–2026 · governo Lula".
 export function rotuloGoverno(g) {
   const ano = Number(String(g.inicio).slice(0, 4));
+  if (IDIOMA === "en") return `${ano}–${ano + 3} · ${g.nome_curto} administration`;
+  if (IDIOMA === "es") return `${ano}–${ano + 3} · gobierno ${g.nome_curto}`;
   return `${ano}–${ano + 3} · governo ${g.nome_curto}`;
 }
 
-// Números e porcentagens no formato brasileiro.
-export const fmt = (x) => (x == null ? "—" : Number(x).toLocaleString("pt-BR"));
+// Números e porcentagens no formato do idioma da página.
+export const fmt = (x) => (x == null ? "—" : Number(x).toLocaleString(LOCALE));
+export {t, LOCALE, IDIOMA};

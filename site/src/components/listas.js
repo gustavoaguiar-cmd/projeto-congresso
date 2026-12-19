@@ -1,13 +1,14 @@
 // Listas e tabelas feitas à mão, pensadas para celular e para leitura simples.
 import {html} from "npm:htl";
+import {t, LOCALE} from "./i18n.js";
 
-const fmt = (x) => (x == null ? "—" : Number(x).toLocaleString("pt-BR"));
-const dataBR = (d) => (d ? new Date(d).toLocaleDateString("pt-BR", {timeZone: "UTC"}) : "—");
+const fmt = (x) => (x == null ? "—" : Number(x).toLocaleString(LOCALE));
+const dataBR = (d) => (d ? new Date(d).toLocaleDateString(LOCALE, {timeZone: "UTC"}) : "—");
 
 // Mostra no máximo `limite` itens e avisa quantos ficaram de fora.
 function aviso(total, limite) {
   return total > limite
-    ? html`<p class="muted">Mostrando ${fmt(limite)} de ${fmt(total)}. Use os filtros ou a busca para encontrar o resto.</p>`
+    ? html`<p class="muted">${t("Mostrando")} ${fmt(limite)} ${t("de")} ${fmt(total)}. ${t("Use os filtros ou a busca para encontrar o resto.")}</p>`
     : "";
 }
 
@@ -22,16 +23,16 @@ export function listaVotacoes(itens, {limite = 200, comVoto = false} = {}) {
         <b>${v.projetos ?? "—"}</b>
         <span class="o-que">${v.o_que}</span>
         ${comVoto
-          ? html`<span class="selo ${v.resultado?.startsWith("Votou como") ? "seguiu" : v.resultado?.startsWith("Votou contra") ? "contrariou" : ""}">${v.voto?.startsWith("— ") ? v.voto.slice(2) : `Votou ${v.voto}`}</span>`
-          : html`<span class="selo">${fmt(v.votosSim)} Sim × ${fmt(v.votosNao)} Não</span>`}
+          ? html`<span class="selo ${v.alin === "seguiu" ? "seguiu" : v.alin === "contrariou" ? "contrariou" : ""}">${v.voto?.startsWith("— ") ? v.voto.slice(2) : `${t("Votou")} ${t(v.voto)}`}</span>`
+          : html`<span class="selo">${fmt(v.votosSim)} ${t("Sim")} × ${fmt(v.votosNao)} ${t("Não")}</span>`}
       </summary>
       <div class="detalhe">
-        <p><b>Assunto:</b> ${v.temas ?? "—"}<br><b>Tipo de proposta:</b> ${v.tipo}</p>
-        <p><b>Resumo do projeto:</b> ${v.ementa ?? "—"}</p>
-        <p><b>Governo orientou:</b> ${v.orient_governo ?? "não orientou"}
+        <p><b>${t("Assunto")}:</b> ${v.temas ?? "—"}<br><b>${t("Tipo de proposta")}:</b> ${v.tipo}</p>
+        <p><b>${t("Resumo do projeto")}:</b> ${v.ementa ?? "—"}</p>
+        <p><b>${t("Governo orientou")}:</b> ${t(v.orient_governo) ?? t("não orientou")}
           ${comVoto
-            ? html` · <b>Voto:</b> ${v.voto} · <b>Em relação ao governo:</b> ${v.resultado}`
-            : html` · <b>Placar:</b> ${fmt(v.votosSim)} Sim × ${fmt(v.votosNao)} Não · <b>Seguiram o governo:</b> ${fmt(v.pct_seguiu)}% dos deputados`}
+            ? html` · <b>${t("Voto")}:</b> ${t(v.voto)} · <b>${t("Em relação ao governo")}:</b> ${v.resultado}`
+            : html` · <b>${t("Placar")}:</b> ${fmt(v.votosSim)} ${t("Sim")} × ${fmt(v.votosNao)} ${t("Não")} · <b>${t("Seguiram o governo")}:</b> ${fmt(v.pct_seguiu)}% ${t("dos deputados")}`}
         </p>
       </div>
     </details>`)}

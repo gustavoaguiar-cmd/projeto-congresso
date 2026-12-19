@@ -1,0 +1,72 @@
+---
+title: Cómo funciona
+---
+
+# Cómo funciona
+
+## Qué se mide
+
+En cada votación nominal del pleno, el voto de cada parlamentario se compara con la orientación del gobierno. El porcentaje de alineamiento es la proporción de votos iguales a la orientación, entre los votos en que la comparación es posible.
+
+Los resultados son **asociaciones estadísticas**. Votar con el gobierno no indica, por sí solo, ninguna irregularidad: los partidos de la base votan con el gobierno por afinidad programática, y lo contrario vale para la oposición.
+
+## Cómo se clasifica cada voto
+
+| Etiqueta | Cuándo | ¿Entra en el %? |
+| --- | --- | --- |
+| siguió | voto igual a la orientación (obstruir cuando el gobierno orienta No cuenta como seguir) | sí |
+| contrarió | voto Sí o No contrario a la orientación | sí |
+| voto libre | el gobierno liberó a su bancada | no |
+| sin orientación | sin orientación registrada y sin voto del líder para inferirla | no |
+| se abstuvo | abstención | no |
+| presidió | presidía la sesión y no votó | no |
+| voto secreto | Senado: votación secreta, sin el sentido del voto | no |
+| ausente o con licencia | Senado: códigos de ausencia, licencia o misión | no |
+
+## Orientación del gobierno
+
+- **Cámara:** orientación registrada por la bancada del gobierno (escrita "GOV." hasta 2022 y "Governo" desde 2023). Sin ella, se usa el voto del Líder del Gobierno en la Cámara, marcado como inferido; en esos casos el voto del propio líder no cuenta.
+- **Senado:** orientación registrada por el liderazgo del gobierno.
+
+## Cuidados
+
+- Los parlamentarios con pocos votos comparables (menos de 50 en la Cámara, 20 en el Senado) no aparecen en las listas.
+- El alineamiento se calcula siempre por legislatura o por gobierno, nunca sumando gobiernos distintos.
+- Partido mostrado: el más reciente del parlamentario en el período.
+
+## Por qué aparecen más de 513 diputados (y más de 81 senadores)
+
+La Cámara tiene 513 escaños y el Senado, 81. A lo largo de un mandato, sin embargo, pasa más gente por ellos: cuando el titular se aparta para ser ministro o secretario, pide licencia, renuncia o muere, el suplente asume y pasa a votar. Por eso la lista de un período tiene más personas que escaños. En las páginas de la Cámara y del Senado, el filtro "En ejercicio hoy" muestra solo a quienes ocupan los escaños ahora.
+
+## Enmiendas y votos
+
+**De dónde vienen los pagos.** Del archivo de enmiendas parlamentarias del Portal de la Transparencia (CGU, la contraloría federal), con el valor efectivamente recibido cada mes por cada beneficiario, desde 2019.
+
+**Cómo el pago llega al parlamentario.** La fuente trae el nombre del autor de cada enmienda individual, no un número de registro. Vinculamos el nombre al registro de la Cámara y del Senado por etapas: nombre idéntico; todas las palabras del nombre contenidas en el nombre del parlamentario; lo mismo sin sufijos como Filho y Júnior; y escritura casi igual. Títulos como "Dr." y "Pastor" se consideran de las dos formas. Si sirve más de una persona, el autor queda fuera: preferimos perder una parte del dinero a atribuirla a la persona equivocada. Los casos revisados a mano quedan en `seeds/autores_emendas.csv`, con el motivo. Quien fue diputado y después senador tiene cada pago atribuido a la Cámara en que estaba ese mes.
+
+**Dónde se aplicó el dinero.** Parte de los pagos va a la Caixa o al Banco do Brasil, que operan convenios y contratos de transferencia, o a empresas pagadas en Brasilia. En esos casos usamos el lugar del convenio de la enmienda (dividiendo el valor en proporción a cada convenio, cuando hay más de uno) o, sin convenio, el lugar indicado en la propia enmienda. La suma no cambia; solo el lugar.
+
+**Por habitante.** El valor por estado se divide por la población estimada por el IBGE (tabla 6579 del SIDRA, último año disponible).
+
+**El modelo.** Cada voto de diputado en que el gobierno orientó es una fila: siguió (1) o no (0). El modelo compara a cada diputado consigo mismo (efecto fijo del diputado) y cada votación consigo misma (efecto fijo de la votación), y pregunta si, en el mes siguiente a un pago, el voto con el gobierno se vuelve más frecuente. Medimos el pago de dos formas: si hubo alguno (sí o no) y cuánto fue (por R$ 1 millón). El error estándar se agrupa por diputado.
+
+**La prueba de control.** El mismo modelo incluye el pago del mes *siguiente* a la votación. Si también aparece ligado al voto, el patrón puede tener otra explicación: tendencias propias de cada diputado o partido, o que el gobierno pague después de las votaciones. Por eso el control es una alerta, no una prueba en ningún sentido. También mostramos un "estudio de evento", con los pagos desde 3 meses antes hasta 3 meses después de cada votación.
+
+**Pruebas de robustez.** Para no depender de una sola elección, el cálculo se rehace en seis versiones: error agrupado por diputado y por mes; cada diputado comparado consigo mismo dentro de cada año; diputados comparados solo con colegas del mismo partido en la misma votación; valores en escala logarítmica; sin el primer año de cada legislatura (cuando quien acaba de llegar casi no recibe, porque las enmiendas de ese año las presentó la legislatura anterior); y con los meses de valor extremo limitados al percentil 99. El sitio dice en cuántas versiones se mantiene el resultado.
+
+**Muchos números, una frase.** Son dos gobiernos, dos medidas y tres meses, y con tantos números alguno puede parecer "claro" por casualidad. La frase principal usa la medida en R$ millones y el mes anterior. Para ser transparentes: en la primera versión del sitio la frase usaba la medida sí o no, y pasamos a la de R$ millones después de ver los primeros resultados, porque considera el tamaño del pago. Por eso las dos medidas, el control y las versiones alternativas aparecen completas en la página de enmiendas.
+
+**Cuota de cada Cámara.** Dentro de cada Cámara la cuota individual es igual para todos. Desde 2023 (Enmienda Constitucional 126/2022), el 1,55% de los ingresos corrientes netos va a los 513 diputados y el 0,45% a los 81 senadores, así que la cuota de un senador es mayor.
+
+**Límites.** Es una asociación estadística, no prueba de intercambio de votos ni de conducta individual. Las enmiendas individuales son obligatorias desde 2015; el gobierno tiene influencia sobre el ritmo de los pagos, pero el momento también depende de reglas del presupuesto, del tipo de enmienda y de quién recibe. Las enmiendas de bancada, de comisión y de relator entran en los totales por estado, pero no en el cruce con los votos, porque la fuente no dice qué parlamentario indicó cada valor.
+
+## Fuentes y licencia
+
+- [Datos abiertos de la Cámara de Diputados](https://dadosabertos.camara.leg.br)
+- [Datos abiertos del Senado Federal](https://www12.senado.leg.br/dados-abertos)
+- [Portal de la Transparencia (CGU)](https://portaldatransparencia.gov.br) e [IBGE](https://sidra.ibge.gov.br)
+- Datos derivados: [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/deed.es). Código: MIT.
+
+Los resúmenes de los proyectos, los temas y los nombres vienen de las fuentes oficiales en portugués.
+
+¿Encontró un error? Escriba a contato@projetocongresso.com.br. Los pedidos de corrección siguen el mismo canal para todos.
