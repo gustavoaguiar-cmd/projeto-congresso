@@ -190,3 +190,5 @@ a.cartao:hover { border-color: var(--primaria); }
 .topo .idiomas a { font-size: 0.78rem; font-weight: 650; color: var(--tinta-suave); text-decoration: none; padding: 0.25rem 0.4rem; border-radius: 6px; }
 .topo .idiomas a.ativo { background: var(--fundo-suave); color: var(--tinta); }
 @media (max-width: 640px) { .topo .idiomas a { padding: 0.2rem 0.25rem; font-size: 0.72rem; } }
+
+.aviso { border-left: 4px solid #f59e0b; background: #fffbeb; padding: 0.7rem 1rem; border-radius: 0 10px 10px 0; max-width: 70ch; }

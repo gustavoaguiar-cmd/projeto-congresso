@@ -134,6 +134,9 @@ Cada ponto é a ligação entre o pagamento feito num mês e o voto: à esquerda
 
 ```js
 const evento = res?.evento ?? [];
+// Pagamentos de 2 ou 3 meses antes com sinal contrário ao do mês anterior não combinam
+// com uma relação simples entre dinheiro e voto; o site avisa.
+const antesContrario = evento.some((d) => d.mes <= -2 && claro(d) && mi.antes && Math.sign(d.efeito_pp) !== Math.sign(mi.antes.efeito_pp));
 ```
 
 <div class="card">${!evento.length ? html`<div class="vazio">Sem dados.</div>` : resize((width) => Plot.plot({
@@ -147,6 +150,8 @@ const evento = res?.evento ?? [];
       title: (d) => `Pagamento no mês ${d.mes > 0 ? "+" : ""}${d.mes}: ${pp(d.efeito_pp, 2)} p.p. (de ${pp(d.ic95_pp[0], 2)}${ATE}${pp(d.ic95_pp[1], 2)})`})
   ]
 }))}</div>
+
+${antesContrario ? html`<p class="aviso">Atenção: pagamentos feitos 2 ou 3 meses antes da votação aparecem ligados ao voto no sentido contrário ao do mês anterior. Isso não combina com uma relação simples em que o dinheiro puxa o voto seguinte, e é mais um motivo para ler o resultado com cautela.</p>` : ""}
 
 <div class="explica">
 <p><b>Como a conta é feita.</b> Cada deputado é comparado com ele mesmo: quem é da base vota mais com o governo em qualquer mês, e isso não pode ser confundido com o efeito do dinheiro. Cada votação também é comparada só com ela mesma, o que tira tudo o que é comum a um mês, como o fim do ano ou o período eleitoral. O teste de controle usa o pagamento do mês <i>seguinte</i>: se ele também aparece ligado ao voto, o padrão pode ter outra explicação, como tendências próprias de cada deputado ou partido, ou o governo pagar depois das votações. Por isso um controle diferente de zero não prova que o padrão é falso, e um controle perto de zero também não prova que ele é verdadeiro: ele serve de alerta.</p>
