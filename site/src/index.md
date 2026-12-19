@@ -35,7 +35,7 @@ const governoAtual = resumo.governos.find((g) => g.fim === null);
 ## Como ler os números
 
 <div class="cartoes">
-  <div class="cartao"><div class="passo">1</div><h3>Voto contra orientação</h3><p>Em cada votação nominal, o voto do parlamentar é comparado com o que o governo orientou: Sim ou Não.</p></div>
+  <div class="cartao"><div class="passo">1</div><h3>Voto × orientação do governo</h3><p>Em cada votação nominal, o voto do parlamentar é comparado com o que o governo orientou: Sim ou Não.</p></div>
   <div class="cartao"><div class="passo">2</div><h3>Separado por governo</h3><p>O cálculo é feito para cada governo. Quem foi base de um pode ter sido oposição do outro.</p></div>
   <div class="cartao"><div class="passo">3</div><h3>Associação, não acusação</h3><p>Votar com o governo é normal para a base. Os números mostram padrões, não provam conduta individual.</p></div>
 </div>
