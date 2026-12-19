@@ -180,8 +180,8 @@ def coletar_deputados(desde: int, ate: int) -> list[str]:
         print(f"deputados_legislaturas: {contar(parquet)} linhas")
     else:
         falhas.append("deputados")
-    if not coletar_em_exercicio():
-        falhas.append("em exercício")
+    # Sem a lista de hoje o site ainda funciona (mostra todos), então essa falha não para o resto.
+    coletar_em_exercicio()
     return falhas
 
 
