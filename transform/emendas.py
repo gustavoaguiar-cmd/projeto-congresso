@@ -304,7 +304,8 @@ def localizar_pagamentos(con: duckdb.DuckDBPyConnection, origem: str = "pagament
                     OR p.natureza ILIKE '%Limitada%'
                     OR p.natureza ILIKE '%EIRELI%'
                     -- Órgãos e entidades federais: executam a emenda, não são o destino final.
-                    OR p.natureza ILIKE '%Federal%') AS intermediario
+                    -- (Cuidado: "Estadual ou do Distrito Federal" é governo de estado, e fica.)
+                    OR (p.natureza ILIKE '%Federal%' AND p.natureza NOT ILIKE '%Distrito Federal%')) AS intermediario
             FROM {origem} p
         )
         -- Pagamentos diretos ao município, ao estado ou à entidade do lugar: ficam onde estão.
@@ -335,6 +336,12 @@ def localizar_pagamentos(con: duckdb.DuckDBPyConnection, origem: str = "pagament
                round(100 * sum(valor) / sum(sum(valor)) OVER (), 1) AS pct
         FROM {saida} GROUP BY 1 ORDER BY 2 DESC
     """).show()
+    # Quem foi tratado como intermediário, por natureza jurídica (para conferência).
+    con.sql(f"""
+        SELECT coalesce(natureza, '?') AS natureza, origem_local, round(sum(valor) / 1e9, 2) AS bilhoes
+        FROM {saida} WHERE origem_local <> 'favorecido'
+        GROUP BY 1, 2 ORDER BY 3 DESC LIMIT 15
+    """).show(max_width=200)
     # A divisão entre convênios não pode criar nem sumir com dinheiro.
     con.sql(f"""
         SELECT round(abs((SELECT sum(valor) FROM {origem}) - (SELECT sum(valor) FROM {saida})), 2)
