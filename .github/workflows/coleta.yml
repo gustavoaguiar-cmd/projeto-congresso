@@ -8,7 +8,7 @@ on:
     inputs:
       anos:
         description: "Anos separados por espaço"
-        default: "2025 2026"
+        default: "2019 2020 2021 2022 2023 2024 2025 2026"
 
 jobs:
   coletar:
@@ -26,10 +26,13 @@ jobs:
       # Mostra os valores das colunas-chave, para escrevermos os cruzamentos.
       - run: uv run python -m transform.perfil
 
+      # Monta as tabelas de análise: votações, votos de cada deputado e governismo.
+      - run: uv run python -m transform.painel
+
       # Guarda os Parquet por 30 dias. "if: always()" guarda mesmo se algo falhar.
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: camara-parquet
-          path: data/parquet/camara/
+          name: dados-parquet
+          path: data/parquet/
           retention-days: 30
