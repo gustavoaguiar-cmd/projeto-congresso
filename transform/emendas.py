@@ -295,6 +295,10 @@ def localizar_pagamentos(con: duckdb.DuckDBPyConnection, origem: str = "pagament
         WITH marcados AS (
             SELECT p.*,
                    (upper(strip_accents(coalesce(p.municipio_destino, ''))) = 'BRASILIA'
+                    OR coalesce(p.municipio_destino, '') ILIKE 'Sem informa%'
+                    -- Quem recebeu fica em outro estado que não o da emenda (ex.: uma fundação
+                    -- de outro estado que executa o projeto): vale o local da emenda.
+                    OR (le.uf IS NOT NULL AND p.uf_destino IS DISTINCT FROM le.uf)
                     OR p.favorecido ILIKE '%CAIXA ECONOMICA FEDERAL%'
                     OR p.favorecido ILIKE '%BANCO DO BRASIL%'
                     -- Empresas fornecedoras: o endereço da empresa não é onde o dinheiro foi aplicado
@@ -307,6 +311,7 @@ def localizar_pagamentos(con: duckdb.DuckDBPyConnection, origem: str = "pagament
                     -- (Cuidado: "Estadual ou do Distrito Federal" é governo de estado, e fica.)
                     OR (p.natureza ILIKE '%Federal%' AND p.natureza NOT ILIKE '%Distrito Federal%')) AS intermediario
             FROM {origem} p
+            LEFT JOIN local_emenda le USING (codigo_emenda)
         )
         -- Pagamentos diretos ao município, ao estado ou à entidade do lugar: ficam onde estão.
         SELECT * EXCLUDE (intermediario), uf_destino AS uf_aplicacao,

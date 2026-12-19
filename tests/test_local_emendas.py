@@ -20,7 +20,9 @@ def test_intermediario_vai_para_o_local_do_convenio(tmp_path, monkeypatch):
             ('E2', 'RECIFE - PE', '26'),
             ('E3', 'PERNAMBUCO (UF)', '26'),
             ('E5', 'VITÓRIA - ES', '32'),
-            ('E6', 'Nacional', NULL)
+            ('E6', 'Nacional', NULL),
+            ('E7', 'ESPÍRITO SANTO (UF)', '32'),
+            ('E8', 'ESPÍRITO SANTO (UF)', '32')
         ) t("Código da Emenda", "Localidade de aplicação do recurso", "Código UF IBGE")
     """).to_parquet(str(tmp_path / "emendas.parquet"))
     con = duckdb.connect()
@@ -31,7 +33,9 @@ def test_intermediario_vai_para_o_local_do_convenio(tmp_path, monkeypatch):
             ('E3', 'DF', 'BRASÍLIA', 'BANCO DO BRASIL SA', 10.0),
             ('E4', 'PE', 'CARUARU', 'MUNICIPIO DE CARUARU', 70.0),
             ('E5', 'MG', 'FORMIGA', 'FABRICA TESTE LTDA', 30.0),
-            ('E6', 'MS', 'CORUMBA', 'FORNECEDOR TESTE LTDA', 20.0)
+            ('E6', 'MS', 'CORUMBA', 'FORNECEDOR TESTE LTDA', 20.0),
+            ('E7', 'PI', 'TERESINA', 'FUNDACAO TESTE', 15.0),
+            ('E8', 'ES', 'COLATINA', 'ASSOCIACAO TESTE', 5.0)
         ) t(codigo_emenda, uf_destino, municipio_destino, favorecido, valor)
     """)
     # Natureza jurídica: as empresas são fornecedoras; o município é entidade do lugar.
@@ -39,7 +43,9 @@ def test_intermediario_vai_para_o_local_do_convenio(tmp_path, monkeypatch):
         CREATE TABLE pagamentos AS
         SELECT * EXCLUDE (valor), valor::DOUBLE AS valor,
                CASE WHEN favorecido LIKE '%LTDA' THEN 'Sociedade Empresária Limitada'
-                       ELSE 'Município' END AS natureza
+                       WHEN favorecido LIKE 'FUNDACAO%' THEN 'Fundação Privada'
+                    WHEN favorecido LIKE 'ASSOCIACAO%' THEN 'Associação Privada'
+                    ELSE 'Município' END AS natureza
         FROM pagamentos_base
     """)
     te.localizar_pagamentos(con)
@@ -56,4 +62,8 @@ def test_intermediario_vai_para_o_local_do_convenio(tmp_path, monkeypatch):
         ("E5", "ES", "VITÓRIA", 30.0, "local da emenda"),
         # Emenda nacional executada por órgão federal: não vai para a cidade do fornecedor.
         ("E6", None, "(nacional, sem local definido)", 20.0, "local da emenda"),
+        # Fundação de outro estado executando emenda do ES: conta no ES.
+        ("E7", "ES", "(estado, sem município)", 15.0, "local da emenda"),
+        # Entidade do próprio estado da emenda: fica na cidade dela.
+        ("E8", "ES", "COLATINA", 5.0, "favorecido"),
     ]
