@@ -11,12 +11,11 @@ acima dele, o nome do doador é publicado.
 
 **Quem não pode doar:**
 
-- parlamentares federais, estaduais e municipais, seus gabinetes e assessores;
-- partidos, campanhas, candidatos e pré-candidatos;
-- prefeituras, governos, órgãos públicos e consórcios;
-- entidades, OSCs e empresas que receberam recursos de emendas parlamentares nos últimos quatro anos.
+- governos e órgãos públicos (União, estados, prefeituras, câmaras, consórcios e empresas públicas);
+- parlamentares no exercício do mandato (federais, estaduais e municipais) e seus gabinetes;
+- partidos políticos.
 
-Uma doação de fonte vedada identificada depois é devolvida, e a devolução aparece no relatório do mês.
+Uma doação dessas fontes identificada depois é devolvida, e a devolução aparece no relatório do mês.
 
 **Independência:** doar não dá direito a acesso antecipado, pedido de análise, alteração
 ou retirada de dados. Pedidos de correção seguem o mesmo canal público para todos.
@@ -28,4 +27,4 @@ remunerar o tempo de quem mantém o projeto, isso é dito abertamente aqui.
 
 | Mês | Recebido | Gasto | Descrição |
 |---|---|---|---|
-| dez/2026 | R$ 0,00 | R$ 40,00 | Registro do domínio projetocongresso.com.br (1 ano), pago pelo mantenedor |
+| dez/2026 | R$ 0,00 | R$ 76,00 | Registro do domínio projetocongresso.com.br por 2 anos (até 19/12/2028), pago pelo mantenedor |

@@ -36,7 +36,7 @@ O projeto é mantido por uma pessoa, no tempo livre, e se sustenta com ajuda vol
 
 <div class="explica">
 <p><b>Doações voluntárias, sem nenhuma influência sobre o que é publicado.</b> Doar não dá direito a acesso antecipado, a pedido de análise nem a alteração ou retirada de dados.</p>
-<p><b>Não aceitamos doações</b> de parlamentares (federais, estaduais e municipais), seus gabinetes e assessores; de partidos, campanhas, candidatos e pré-candidatos; de prefeituras, governos, órgãos públicos e consórcios; nem de entidades e empresas que receberam emendas parlamentares nos últimos quatro anos. Uma doação de fonte vedada identificada depois é devolvida.</p>
+<p><b>Não aceitamos doações</b> de governos e órgãos públicos (União, estados, prefeituras, câmaras, consórcios e empresas públicas), de parlamentares no exercício do mandato (federais, estaduais e municipais) e seus gabinetes, nem de partidos políticos. Uma doação dessas fontes identificada depois é devolvida.</p>
 <p><b>Contas abertas.</b> Tudo o que entra e sai fica registrado no arquivo <a href="https://github.com/gustavoaguiar-cmd/projeto-congresso/blob/main/FINANCAS.md">FINANCAS.md</a>, atualizado todo mês.</p>
 </div>
 

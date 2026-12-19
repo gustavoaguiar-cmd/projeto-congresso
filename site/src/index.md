@@ -26,6 +26,20 @@ const governoAtual = resumo.governos.find((g) => g.fim === null);
   </div>
 </div>
 
+<div class="faixa-projeto">
+  <div class="faixa-texto">
+    <h2>A ideia do projeto</h2>
+    <p>Um estudo aberto de ciência política com uma pergunta simples: <b>os pagamentos de emendas andam junto com os votos a favor do governo?</b> Para responder, juntamos as votações da Câmara e do Senado e os pagamentos de emendas desde 2019, e mostramos tudo em linguagem simples, parlamentar por parlamentar. O resultado é uma associação estatística, não acusação contra ninguém.</p>
+    <p>É gratuito, sem anúncios e de código aberto, mantido por uma pessoa com ajuda voluntária.</p>
+  </div>
+  <div class="faixa-apoio">
+    <h3>Apoie o projeto</h3>
+    <p>Doações ajudam a pagar domínio e serviços e a manter os dados em dia. As contas são abertas.</p>
+    <a class="botao cheio" href="./sobre#doacoes">Como doar</a>
+    <a class="botao vazado" href="./sobre">Sobre o projeto</a>
+  </div>
+</div>
+
 <div class="numeros">
   <div class="numero"><div class="rotulo">Votações na Câmara</div><div class="valor">${num(resumo.camara_votacoes)}</div></div>
   <div class="numero"><div class="rotulo">Votos de deputados</div><div class="valor">${num(resumo.camara_votos)}</div></div>
@@ -56,7 +70,3 @@ Média dos parlamentares de cada partido no período ${rotuloGoverno(governoAtua
 </div>
 
 <p class="muted">Dados atualizados em ${resumo.gerado_em}, todos os dias de manhã.</p>
-
-<div class="explica">
-<p><b>Sobre o projeto.</b> Um estudo aberto de ciência política: os pagamentos de emendas andam junto com os votos a favor do governo? Gratuito, sem anúncios e de código aberto. Você pode ajudar com ideias, correções, código ou doação. <a href="./sobre">Saiba mais e apoie</a>.</p>
-</div>

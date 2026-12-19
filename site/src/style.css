@@ -154,3 +154,13 @@ a.cartao:hover { border-color: var(--primaria); }
 .emendas-destaque .por-periodo { display: flex; flex-wrap: wrap; gap: 0.3rem 1.2rem; margin-top: 0.8rem; font-size: 0.92rem; color: var(--tinta-suave); }
 .emendas-destaque .ir-destinos { display: inline-block; margin-top: 0.6rem; font-weight: 600; text-decoration: none; }
 .vazio-suave { border-style: dashed; background: var(--fundo-suave); color: var(--tinta-suave); }
+
+/* Faixa "A ideia do projeto" + apoio, logo abaixo do topo da página inicial */
+.faixa-projeto { display: grid; grid-template-columns: 2fr 1fr; gap: 1rem; margin: 1.2rem 0 1.5rem; }
+.faixa-projeto .faixa-texto { background: #fff; border: 1px solid var(--linha); border-radius: 14px; padding: 1.1rem 1.3rem; }
+.faixa-projeto .faixa-texto h2 { margin-top: 0; font-size: 1.25rem; }
+.faixa-projeto .faixa-texto p { max-width: none; }
+.faixa-projeto .faixa-apoio { background: var(--primaria-clara); border: 1px solid var(--primaria); border-radius: 14px; padding: 1.1rem 1.3rem; display: flex; flex-direction: column; gap: 0.5rem; align-items: flex-start; }
+.faixa-projeto .faixa-apoio h3 { margin: 0; }
+.faixa-projeto .faixa-apoio p { margin: 0 0 0.3rem; color: var(--tinta-suave); }
+@media (max-width: 760px) { .faixa-projeto { grid-template-columns: 1fr; } }
