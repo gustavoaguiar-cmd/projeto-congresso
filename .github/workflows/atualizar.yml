@@ -21,6 +21,9 @@ jobs:
   dados:
     runs-on: ubuntu-latest
     timeout-minutes: 120
+    env:
+      # Lido aqui só para decidir se publica no Cloudflare (vazio = pula).
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
     steps:
       - uses: actions/checkout@v4
       - uses: astral-sh/setup-uv@v6
@@ -67,6 +70,17 @@ jobs:
       - uses: actions/upload-pages-artifact@v3
         with:
           path: site/dist
+
+      # Cloudflare Pages (projetocongresso.com.br). Só roda quando o token existir.
+      - name: Publicar no Cloudflare Pages
+        if: env.CLOUDFLARE_API_TOKEN != ''
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          # Cria o projeto na primeira vez; nas próximas, o comando avisa que já existe.
+          npx --yes wrangler@4 pages project create projeto-congresso --production-branch main || true
+          npx --yes wrangler@4 pages deploy site/dist --project-name projeto-congresso --branch main
 
   site:
     needs: dados
