@@ -157,29 +157,52 @@ def proxima_pagina(resposta: dict) -> str | None:
     return None
 
 
+# Legislatura em curso. As anteriores não mudam mais: baixamos uma vez e guardamos.
+LEGISLATURA_ATUAL = 57
+
+
 def coletar_deputados(desde: int, ate: int) -> list[str]:
-    """Lista quem exerceu mandato em cada legislatura, seguindo a paginação."""
+    """Lista quem exerceu mandato em cada legislatura, seguindo a paginação.
+
+    Cada legislatura fica num arquivo próprio. As já encerradas são reaproveitadas
+    do cache; só a atual é pedida de novo todo dia (a API da Câmara é lenta).
+    """
     PASTA_CSV.mkdir(parents=True, exist_ok=True)
     PASTA_PARQUET.mkdir(parents=True, exist_ok=True)
-    bruto = PASTA_CSV / "deputados_legislaturas.jsonl"
+    falhas = []
+    arquivos = []
+    antigo = PASTA_CSV / "deputados_legislaturas.jsonl"  # formato anterior: tudo num arquivo só
+    for legislatura in range(desde, ate + 1):
+        bruto = PASTA_CSV / f"deputados_legislatura_{legislatura}.jsonl"
+        if legislatura < LEGISLATURA_ATUAL and not bruto.exists() and antigo.exists():
+            # Aproveita o arquivo antigo do cache em vez de pedir tudo de novo à API.
+            with antigo.open() as entrada, bruto.open("w") as saida:
+                for linha in entrada:
+                    if json.loads(linha).get("idLegislatura") == legislatura:
+                        saida.write(linha)
+        if legislatura < LEGISLATURA_ATUAL and bruto.exists() and bruto.stat().st_size > 0:
+            arquivos.append(bruto)
+            continue
 
-    def escrever(saida) -> None:
-        with httpx.Client(timeout=TEMPO, follow_redirects=True) as cliente:
-            for legislatura in range(desde, ate + 1):
-                params = {"idLegislatura": legislatura, "itens": 100, "ordem": "ASC", "ordenarPor": "nome"}
-                quantos = 0
+        def escrever(saida, legislatura=legislatura) -> None:
+            params = {"idLegislatura": legislatura, "itens": 100, "ordem": "ASC", "ordenarPor": "nome"}
+            quantos = 0
+            with httpx.Client(timeout=TEMPO, follow_redirects=True) as cliente:
                 for deputado in paginas(cliente, f"{URL_API}/deputados", params):
                     saida.write(json.dumps(deputado, ensure_ascii=False) + "\n")
                     quantos += 1
-                print(f"legislatura {legislatura}: {quantos} deputados")
+            print(f"legislatura {legislatura}: {quantos} deputados")
 
-    falhas = []
-    if gravar_jsonl(bruto, escrever):
+        if gravar_jsonl(bruto, escrever):
+            arquivos.append(bruto)
+        else:
+            falhas.append(f"deputados {legislatura}")
+
+    if arquivos:
+        lista = ", ".join(f"'{a}'" for a in arquivos)
         parquet = PASTA_PARQUET / "deputados_legislaturas.parquet"
-        duckdb.sql(f"COPY (SELECT * FROM read_json('{bruto}')) TO '{parquet}' (FORMAT parquet)")
+        duckdb.sql(f"COPY (SELECT * FROM read_json([{lista}], union_by_name=true)) TO '{parquet}' (FORMAT parquet)")
         print(f"deputados_legislaturas: {contar(parquet)} linhas")
-    else:
-        falhas.append("deputados")
     # Sem a lista de hoje o site ainda funciona (mostra todos), então essa falha não para o resto.
     coletar_em_exercicio()
     return falhas
@@ -270,26 +293,37 @@ def coletar_cadastro() -> list[str]:
 
 
 def coletar_lideres(legislaturas: list[int]) -> list[str]:
-    """Líderes e vice-líderes de cada bancada (inclusive Governo) por legislatura."""
+    """Líderes e vice-líderes de cada bancada (inclusive Governo) por legislatura.
+
+    Como na lista de deputados, legislatura encerrada é baixada uma vez só.
+    """
     PASTA_CSV.mkdir(parents=True, exist_ok=True)
     PASTA_PARQUET.mkdir(parents=True, exist_ok=True)
-    bruto = PASTA_CSV / "lideres.jsonl"
+    falhas, arquivos = [], []
+    for legislatura in legislaturas:
+        bruto = PASTA_CSV / f"lideres_{legislatura}.jsonl"
+        if legislatura < LEGISLATURA_ATUAL and bruto.exists() and bruto.stat().st_size > 0:
+            arquivos.append(bruto)
+            continue
 
-    def escrever(saida) -> None:
-        with httpx.Client(timeout=TEMPO, follow_redirects=True) as cliente:
-            for legislatura in legislaturas:
-                quantos = 0
+        def escrever(saida, legislatura=legislatura) -> None:
+            quantos = 0
+            with httpx.Client(timeout=TEMPO, follow_redirects=True) as cliente:
                 for lider in paginas(cliente, f"{URL_API}/legislaturas/{legislatura}/lideres", {"itens": 100}):
                     lider["idLegislatura"] = legislatura  # anotamos de qual legislatura veio
                     saida.write(json.dumps(lider, ensure_ascii=False) + "\n")
                     quantos += 1
-                print(f"líderes legislatura {legislatura}: {quantos} registros")
+            print(f"líderes legislatura {legislatura}: {quantos} registros")
 
-    if not gravar_jsonl(bruto, escrever):
-        return ["lideres"]
-    parquet = PASTA_PARQUET / "lideres.parquet"
-    duckdb.sql(f"COPY (SELECT * FROM read_json('{bruto}')) TO '{parquet}' (FORMAT parquet)")
-    return []
+        if gravar_jsonl(bruto, escrever):
+            arquivos.append(bruto)
+        else:
+            falhas.append(f"lideres {legislatura}")
+    if arquivos:
+        lista = ", ".join(f"'{a}'" for a in arquivos)
+        parquet = PASTA_PARQUET / "lideres.parquet"
+        duckdb.sql(f"COPY (SELECT * FROM read_json([{lista}], union_by_name=true)) TO '{parquet}' (FORMAT parquet)")
+    return falhas
 
 
 def main() -> None:
