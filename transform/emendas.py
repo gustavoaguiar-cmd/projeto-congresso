@@ -17,6 +17,7 @@ Como rodar:
 import re
 import unicodedata
 from collections import defaultdict
+from difflib import SequenceMatcher
 from pathlib import Path
 
 import duckdb
@@ -30,6 +31,15 @@ GOVERNOS = "seeds/governos.csv"
 # Palavras que não ajudam a identificar uma pessoa.
 LIGACOES = {"DA", "DE", "DO", "DAS", "DOS", "E"}
 
+# Títulos que aparecem no nome parlamentar ou no nome do autor da emenda.
+TITULOS = {
+    "DR", "DRA", "PASTOR", "PASTORA", "PR", "PADRE", "CABO", "SARGENTO", "SGT", "SUBTENENTE",
+    "TENENTE", "CAPITAO", "MAJOR", "CORONEL", "CEL", "GENERAL", "DELEGADO", "DELEGADA", "DEL",
+    "PROFESSOR", "PROFESSORA", "PROF", "BISPO", "IRMAO", "IRMA", "MISSIONARIO", "COMANDANTE",
+}
+# Sufixos de família: ajudam a separar homônimos, mas às vezes somem num dos nomes.
+SUFIXOS = {"FILHO", "JUNIOR", "NETO", "SOBRINHO"}
+
 
 def normalizar(nome: str | None) -> str:
     """'Rodrigo da Zaeli (ex-parlamentar ...)' -> 'RODRIGO DA ZAELI'."""
@@ -38,7 +48,8 @@ def normalizar(nome: str | None) -> str:
     nome = re.sub(r"\(.*$", "", nome)  # tira observações entre parênteses
     nome = unicodedata.normalize("NFKD", nome).encode("ascii", "ignore").decode()  # tira acentos
     nome = re.sub(r"[^A-Za-z ]", " ", nome).upper()
-    return " ".join(nome.split())
+    nome = re.sub(r"\bJR\b", "JUNIOR", nome)
+    return " ".join(p for p in nome.split() if p not in TITULOS)
 
 
 def palavras(nome: str) -> set[str]:
@@ -64,16 +75,23 @@ def candidatos() -> list[dict]:
 def ligar_autores() -> list[tuple]:
     """Para cada autor de emenda individual, encontra o parlamentar correspondente.
 
-    1º tentativa: nome idêntico (parlamentar ou civil), depois de normalizar.
-    2º tentativa: todas as palavras do nome do autor aparecem no nome civil de
-       um único parlamentar (ex.: 'JOAO BACELAR' dentro de 'JOAO CARLOS BACELAR').
-    Se mais de um parlamentar servir, o autor fica sem ligação (ambíguo):
-    melhor deixar de fora do que atribuir a pessoa errada.
+    Tentativas, em ordem (para na primeira que achar exatamente uma pessoa):
+    1. nome idêntico (parlamentar ou civil), depois de normalizar;
+    2. todas as palavras do nome do autor aparecem num nome do parlamentar
+       (ex.: 'JOAO BACELAR' dentro de 'JOAO CARLOS BACELAR');
+    3. o mesmo, ignorando sufixos como FILHO e JUNIOR;
+    4. nomes quase iguais (diferença de grafia, como FOLETTO e FOLLETTO).
+    Se a mesma pessoa foi deputado e senador (dois cadastros com o mesmo nome,
+    um em cada Casa), ficam as duas ligações: o pagamento é atribuído à Casa
+    em que ela estava no mês do pagamento.
+    Se mais de uma pessoa servir, o autor fica sem ligação (ambíguo):
+    é melhor deixar de fora do que atribuir a pessoa errada.
     """
     autores = duckdb.sql(f"""
         SELECT "Código do Autor da Emenda", any_value("Nome do Autor da Emenda")
         FROM '{EMENDAS}/emendas.parquet'
         WHERE "Tipo de Emenda" ILIKE 'Emenda Individual%'
+          AND "Nome do Autor da Emenda" <> 'Sem informação'
         GROUP BY 1
     """).fetchall()
     pessoas = candidatos()
@@ -82,25 +100,59 @@ def ligar_autores() -> list[tuple]:
         for n in p["nomes"]:
             por_nome[n].add((p["casa"], p["id"]))
 
+    def contem(alvo: set[str], sem_sufixo: bool) -> set:
+        if sem_sufixo:
+            alvo = alvo - SUFIXOS
+        return {
+            (p["casa"], p["id"]) for p in pessoas
+            if alvo and any(alvo <= (palavras(n) - (SUFIXOS if sem_sufixo else set())) for n in p["nomes"])
+        }
+
+    def parecido(alvo: str) -> set:
+        return {
+            (p["casa"], p["id"]) for p in pessoas
+            if any(SequenceMatcher(None, alvo, n).ratio() >= 0.92 for n in p["nomes"])
+        }
+
+    def resolvido(achados: set) -> bool:
+        """Uma pessoa só, ou a mesma pessoa nas duas Casas (um deputado e um senador)."""
+        casas = [c for c, _ in achados]
+        return len(achados) == 1 or (len(achados) == 2 and sorted(casas) == ["camara", "senado"])
+
     ligacoes = []
     for codigo, nome in autores:
         alvo = normalizar(nome)
-        achados = por_nome.get(alvo, set())
-        metodo = "nome idêntico"
-        if len(achados) != 1:
-            alvo_palavras = palavras(alvo)
-            achados = {
-                (p["casa"], p["id"]) for p in pessoas
-                if alvo_palavras and any(alvo_palavras <= palavras(n) for n in p["nomes"])
-            }
-            metodo = "palavras do nome"
-        if len(achados) == 1:
-            casa, pid = next(iter(achados))
-            ligacoes.append((codigo, nome, casa, pid, metodo))
+        # Cada tentativa é uma função que recebe o nome normalizado do autor.
+        tentativas = [
+            ("nome idêntico", lambda a: por_nome.get(a, set())),
+            ("palavras do nome", lambda a: contem(palavras(a), False)),
+            ("palavras sem sufixo", lambda a: contem(palavras(a), True)),
+            ("grafia parecida", parecido),
+        ]
+        ultimo = set()
+        for metodo, tentar in tentativas:
+            achados = tentar(alvo)
+            if achados and resolvido(achados):
+                if len(achados) == 2:
+                    metodo += " (deputado e senador)"
+                for casa, pid in sorted(achados):
+                    ligacoes.append((codigo, nome, casa, pid, metodo))
+                break
+            ultimo = achados or ultimo
         else:
-            situacao = "ambíguo" if achados else "não encontrado"
-            ligacoes.append((codigo, nome, None, None, situacao))
+            ligacoes.append((codigo, nome, None, None, "ambíguo" if ultimo else "não encontrado"))
     return ligacoes
+
+
+def mandatos(con: duckdb.DuckDBPyConnection) -> None:
+    """Em que legislatura cada pessoa estava em cada Casa (para pagamentos de quem trocou de Casa)."""
+    con.sql(f"""
+        CREATE TABLE mandatos AS
+        SELECT 'camara' AS casa, id AS parlamentar_id, idLegislatura AS legislatura
+        FROM '{CAMARA}/deputados_legislaturas.parquet'
+        UNION
+        SELECT 'senado', senador_id, legislatura FROM '{SENADO}/senadores.parquet'
+    """)
 
 
 def main() -> None:
@@ -114,18 +166,38 @@ def main() -> None:
 
     # 2. Pagamentos mês a mês, por emenda individual, com o parlamentar ligado.
     #    Valores vêm como texto "17989,00": trocamos a vírgula por ponto.
+    #    Quem foi deputado e depois senador tem duas ligações; fica a da Casa
+    #    em que a pessoa estava na legislatura do mês do pagamento.
+    mandatos(con)
+    con.sql("""
+        CREATE TABLE ligacoes_duplas AS
+        SELECT codigo_autor FROM autor_parlamentar WHERE casa IS NOT NULL
+        GROUP BY 1 HAVING count(*) > 1
+    """)
     con.sql(f"""
         CREATE TABLE pagamentos AS
+        WITH base AS (
+            SELECT p.*, strptime(p."Ano/Mês", '%Y%m')::DATE AS mes_data
+            FROM '{EMENDAS}/pagamentos_favorecido.parquet' p
+        )
         SELECT a.casa, a.parlamentar_id,
                p."Código da Emenda"              AS codigo_emenda,
                p."Tipo de Emenda"                AS tipo_emenda,
-               strptime(p."Ano/Mês", '%Y%m')::DATE AS mes,
+               p.mes_data                        AS mes,
                p."UF Favorecido"                 AS uf_destino,
                p."Município Favorecido"          AS municipio_destino,
                replace(p."Valor Recebido", ',', '.')::DOUBLE AS valor
-        FROM '{EMENDAS}/pagamentos_favorecido.parquet' p
+        FROM base p
         JOIN autor_parlamentar a ON a.codigo_autor = p."Código do Autor da Emenda"
         WHERE p."Tipo de Emenda" ILIKE 'Emenda Individual%'
+          AND a.casa IS NOT NULL
+          AND (a.codigo_autor NOT IN (SELECT codigo_autor FROM ligacoes_duplas)
+               OR EXISTS (
+                   SELECT 1 FROM mandatos m
+                   WHERE m.casa = a.casa AND m.parlamentar_id = a.parlamentar_id
+                     -- legislatura do mês: 56 de fev/2019 a jan/2023, 57 de fev/2023 a jan/2027...
+                     AND m.legislatura = 56 + floor(datediff('month', DATE '2019-02-01', p.mes_data) / 48)
+               ))
     """)
 
     print("=== Ligação autor -> parlamentar (emendas individuais) ===")
@@ -135,12 +207,14 @@ def main() -> None:
                    sum(replace("Valor Recebido", ',', '.')::DOUBLE) AS valor
             FROM '{EMENDAS}/pagamentos_favorecido.parquet'
             WHERE "Tipo de Emenda" ILIKE 'Emenda Individual%'
+              AND "Ano/Mês" >= '201902'
             GROUP BY 1
         )
-        SELECT a.metodo, count(*) AS autores,
+        SELECT a.metodo, count(DISTINCT a.codigo_autor) AS autores,
                round(sum(v.valor) / 1e9, 2) AS bilhoes_pagos,
                round(100 * sum(v.valor) / sum(sum(v.valor)) OVER (), 1) AS pct_do_valor
-        FROM autor_parlamentar a LEFT JOIN valor_autor v USING (codigo_autor)
+        FROM (SELECT DISTINCT codigo_autor, metodo FROM autor_parlamentar) a
+        JOIN valor_autor v USING (codigo_autor)
         GROUP BY 1 ORDER BY 3 DESC NULLS LAST
     """).show()
     print("Exemplos de autores sem ligação (os de maior valor):")
@@ -149,7 +223,7 @@ def main() -> None:
                round(sum(replace(p."Valor Recebido", ',', '.')::DOUBLE) / 1e6, 1) AS milhoes
         FROM autor_parlamentar a
         JOIN '{EMENDAS}/pagamentos_favorecido.parquet' p ON p."Código do Autor da Emenda" = a.codigo_autor
-        WHERE a.casa IS NULL
+        WHERE a.casa IS NULL AND p."Ano/Mês" >= '201902'
         GROUP BY 1, 2 ORDER BY 3 DESC LIMIT 15
     """).show(max_width=160)
 
