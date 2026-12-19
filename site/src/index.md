@@ -2,54 +2,55 @@
 title: Início
 ---
 
-# Projeto Congresso
-
-Como deputados e senadores votam em relação à orientação do governo, votação por votação, desde 2019. Em breve: cruzamento com as emendas parlamentares pagas a cada um.
-
 ```js
+import {rotuloGoverno} from "./components/glossario.js";
+import {barrasPartidos} from "./components/graficos.js";
 const resumo = FileAttachment("data/resumo.json").json();
 const camaraPartidos = FileAttachment("data/camara_partidos.csv").csv({typed: true});
 const senadoPartidos = FileAttachment("data/senado_partidos.csv").csv({typed: true});
 ```
 
 ```js
-import {rotuloGoverno} from "./components/glossario.js";
 const num = (x) => x.toLocaleString("pt-BR");
 const governoAtual = resumo.governos.find((g) => g.fim === null);
 ```
 
-<div class="grid grid-cols-4">
-  <div class="card"><h2>Votações na Câmara</h2><span class="big">${num(resumo.camara_votacoes)}</span></div>
-  <div class="card"><h2>Votos de deputados</h2><span class="big">${num(resumo.camara_votos)}</span></div>
-  <div class="card"><h2>Votações no Senado</h2><span class="big">${num(resumo.senado_votacoes)}</span></div>
-  <div class="card"><h2>Votação mais recente</h2><span class="big">${new Date(resumo.ultima_votacao + "T12:00").toLocaleDateString("pt-BR")}</span></div>
+<div class="hero">
+  <h1>Como cada deputado e senador vota, e quanto recebe em emendas</h1>
+  <p>Todos os votos nominais da Câmara e do Senado desde 2019, comparados com a orientação do governo. Em breve, cruzados com as emendas parlamentares pagas a cada um. Dados oficiais, método aberto.</p>
+  <div class="botoes">
+    <a class="botao cheio" href="./camara">Ver os deputados</a>
+    <a class="botao vazado" href="./votacoes">Ver as votações</a>
+    <a class="botao vazado" href="./metodologia">Como funciona</a>
+  </div>
 </div>
 
-## Alinhamento à orientação do governo, por partido
+<div class="numeros">
+  <div class="numero"><div class="rotulo">Votações na Câmara</div><div class="valor">${num(resumo.camara_votacoes)}</div></div>
+  <div class="numero"><div class="rotulo">Votos de deputados</div><div class="valor">${num(resumo.camara_votos)}</div></div>
+  <div class="numero"><div class="rotulo">Votações no Senado</div><div class="valor">${num(resumo.senado_votacoes)}</div></div>
+  <div class="numero"><div class="rotulo">Votação mais recente</div><div class="valor">${new Date(resumo.ultima_votacao + "T12:00").toLocaleDateString("pt-BR")}</div></div>
+</div>
 
-Média dos parlamentares de cada partido no período ${rotuloGoverno(governoAtual)}. Só entram votos em que o governo orientou Sim ou Não e parlamentares com votos suficientes.
+## Como ler os números
 
-```js
-function barras(dados, titulo, width) {
-  return Plot.plot({
-    title: titulo,
-    width,
-    marginLeft: 110,
-    height: dados.length * 22 + 40,
-    x: {domain: [0, 100], label: "% de votos iguais à orientação do governo", grid: true},
-    y: {label: null},
-    marks: [
-      Plot.barX(dados, {x: "pct_medio", y: "partido", sort: {y: "-x"}, fill: "#3b5bdb"}),
-      Plot.text(dados, {x: "pct_medio", y: "partido", text: (d) => d.pct_medio.toLocaleString("pt-BR"), dx: 18}),
-      Plot.ruleX([0])
-    ]
-  });
-}
-```
+<div class="cartoes">
+  <div class="cartao"><div class="passo">1</div><h3>Voto contra orientação</h3><p>Em cada votação nominal, o voto do parlamentar é comparado com o que o governo orientou: Sim ou Não.</p></div>
+  <div class="cartao"><div class="passo">2</div><h3>Separado por governo</h3><p>O cálculo é feito para cada governo. Quem foi base de um pode ter sido oposição do outro.</p></div>
+  <div class="cartao"><div class="passo">3</div><h3>Associação, não acusação</h3><p>Votar com o governo é normal para a base. Os números mostram padrões, não provam conduta individual.</p></div>
+</div>
+
+## Quanto cada partido vota com o governo
+
+Média dos parlamentares de cada partido no período ${rotuloGoverno(governoAtual)}.
 
 <div class="grid grid-cols-2">
-  <div class="card">${resize((width) => barras(camaraPartidos.filter((d) => d.governo === governoAtual.presidente), "Câmara dos Deputados", width))}</div>
-  <div class="card">${resize((width) => barras(senadoPartidos.filter((d) => d.governo === governoAtual.presidente), "Senado Federal", width))}</div>
+  <div class="card">${resize((width) => barrasPartidos(camaraPartidos.filter((d) => d.governo === governoAtual.presidente), {width, titulo: "Câmara dos Deputados"}))}</div>
+  <div class="card">${resize((width) => barrasPartidos(senadoPartidos.filter((d) => d.governo === governoAtual.presidente), {width, titulo: "Senado Federal"}))}</div>
 </div>
 
-<p class="muted">Dados atualizados em ${resumo.gerado_em}. Veja <a href="./camara">cada deputado</a> e <a href="./votacoes">cada votação</a>. Fontes: dados abertos da Câmara dos Deputados e do Senado Federal. <a href="./metodologia">Como os votos são classificados</a>.</p>
+<div class="cartoes">
+  <div class="cartao breve"><h3>Em breve: emendas parlamentares</h3><p>Quanto cada parlamentar e cada estado recebe em emendas, por tipo (individual, Pix, bancada, comissão), e se os pagamentos se concentram perto das votações importantes.</p></div>
+</div>
+
+<p class="muted">Dados atualizados em ${resumo.gerado_em}, todos os dias de manhã.</p>

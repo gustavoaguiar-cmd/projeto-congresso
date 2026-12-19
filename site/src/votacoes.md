@@ -2,13 +2,14 @@
 title: Votações da Câmara
 ---
 
-# Votações nominais da Câmara
+# Votações da Câmara
 
 Cada votação nominal do plenário desde 2019: o projeto, o assunto, o que exatamente foi votado, a orientação do governo e quantos deputados a seguiram.
 
 ```js
 import {tipoVotacao, tipoProjeto, explicar, fmt} from "./components/glossario.js";
 import {listaVotacoes} from "./components/listas.js";
+import {barraFiltros, campoBusca} from "./components/filtros.js";
 const brutas = FileAttachment("data/camara_votacoes.csv").csv({typed: true});
 ```
 
@@ -22,8 +23,8 @@ const votacoes = brutas.map((d) => ({
 const assuntos = [...new Set(votacoes.flatMap((d) => (d.temas === "—" ? [] : d.temas.split(" · "))))].sort();
 ```
 
-<details>
-<summary>O que significa cada tipo de votação?</summary>
+<details class="cartao">
+<summary><b>O que significa cada tipo de votação?</b></summary>
 
 - **Texto principal do projeto:** a votação que aprova ou rejeita o projeto em si.
 - **Pedido de urgência:** decide se o projeto pula etapas (como as comissões) e vai direto ao plenário. Aprovar a urgência não aprova o projeto.
@@ -34,7 +35,7 @@ const assuntos = [...new Set(votacoes.flatMap((d) => (d.temas === "—" ? [] : d
 </details>
 
 ```js
-const filtro = view(Inputs.form({
+const filtro = view(barraFiltros({
   oQue: Inputs.select(["Todos", ...Object.values(tipoVotacao)], {label: "O que se votou"}),
   assunto: Inputs.select(["Todos", ...assuntos], {label: "Assunto"})
 }));
@@ -44,13 +45,13 @@ const filtro = view(Inputs.form({
 const filtradas = votacoes
   .filter((d) => filtro.oQue === "Todos" || d.o_que === filtro.oQue)
   .filter((d) => filtro.assunto === "Todos" || d.temas.includes(filtro.assunto));
-const busca = view(Inputs.search(filtradas, {placeholder: "Buscar projeto ou palavra (ex.: PL 2338, PEC, saúde)", format: (n) => `${fmt(n)} votações`}));
+const busca = view(campoBusca(filtradas, {placeholder: "Projeto ou palavra (ex.: PL 2338, PEC, saúde)", unidade: "votações"}));
 ```
 
 Toque em uma votação para abrir o resumo completo.
 
 ```js
-display(listaVotacoes(busca));
+display(busca.length ? listaVotacoes(busca) : html`<div class="vazio">Nenhuma votação com esses filtros.</div>`);
 ```
 
 <p class="muted">O tipo de votação é identificado pelo texto da descrição oficial (aproximação). O assunto vem da classificação temática da própria Câmara. Quando a orientação do governo não foi registrada, usa-se o voto do Líder do Governo.</p>

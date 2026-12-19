@@ -7,6 +7,8 @@ title: Senado Federal
 ```js
 import {rotuloGoverno, fmt} from "./components/glossario.js";
 import {tabelaParlamentares} from "./components/listas.js";
+import {barraFiltros, campoBusca} from "./components/filtros.js";
+import {barrasPartidos} from "./components/graficos.js";
 const resumo = FileAttachment("data/resumo.json").json();
 const parlamentares = FileAttachment("data/senado_parlamentares.csv").csv({typed: true});
 const partidos = FileAttachment("data/senado_partidos.csv").csv({typed: true});
@@ -20,32 +22,18 @@ const governo = view(Inputs.radio(governos, {label: "Período", format: rotuloGo
 ```js
 const doPeriodo = parlamentares.filter((d) => d.governo === governo.presidente);
 const confiaveis = doPeriodo.filter((d) => !d.amostra_pequena);
-const dadosPartidos = partidos.filter((d) => d.governo === governo.presidente);
 ```
 
 Quase metade das votações do Senado é secreta (indicação de autoridades, por exemplo). Nelas o sistema registra só que o senador votou, não o sentido do voto, e elas ficam fora do cálculo.
 
 ## Por partido
 
-```js
-display(resize((width) => Plot.plot({
-  width,
-  marginLeft: 110,
-  height: dadosPartidos.length * 24 + 40,
-  x: {domain: [0, 100], label: "% de votos iguais à orientação do governo", grid: true},
-  y: {label: null},
-  marks: [
-    Plot.barX(dadosPartidos, {x: "pct_medio", y: "partido", sort: {y: "-x"}, fill: "#3b5bdb", tip: true}),
-    Plot.text(dadosPartidos, {x: "pct_medio", y: "partido", text: (d) => fmt(d.pct_medio), dx: 18}),
-    Plot.ruleX([0])
-  ]
-})));
-```
+<div class="card">${resize((width) => barrasPartidos(partidos.filter((d) => d.governo === governo.presidente), {width}))}</div>
 
 ## Cada senador
 
 ```js
-const filtro = view(Inputs.form({
+const filtro = view(barraFiltros({
   partido: Inputs.select(["Todos", ...new Set(confiaveis.map((d) => d.partido).sort())], {label: "Partido"}),
   uf: Inputs.select(["Todos", ...new Set(confiaveis.map((d) => d.uf).sort())], {label: "Estado"}),
   ordem: Inputs.select(["% com o governo", "Estado", "Nome"], {label: "Ordenar por"})
@@ -56,7 +44,7 @@ const filtro = view(Inputs.form({
 const filtrados = confiaveis
   .filter((d) => filtro.partido === "Todos" || d.partido === filtro.partido)
   .filter((d) => filtro.uf === "Todos" || d.uf === filtro.uf);
-const busca = view(Inputs.search(filtrados, {placeholder: "Buscar pelo nome", format: (n) => `${fmt(n)} senadores`}));
+const busca = view(campoBusca(filtrados, {placeholder: "Nome do senador", unidade: "senadores"}));
 ```
 
 ```js
@@ -65,11 +53,13 @@ const ordenados = [...busca].sort((a, b) =>
   : filtro.ordem === "Estado" ? a.uf.localeCompare(b.uf) || a.nome.localeCompare(b.nome)
   : a.nome.localeCompare(b.nome)
 );
-display(tabelaParlamentares(ordenados, [
-  ["nome", "Senador"], ["partido", "Partido"], ["uf", "Estado"],
-  ["pct_com_governo", "% com o governo"], ["votos_comparaveis", "Votos comparáveis"],
-  ["ausencias", "Ausências e licenças"], ["votos_secretos", "Votos secretos"]
-]));
+display(ordenados.length
+  ? tabelaParlamentares(ordenados, [
+      ["nome", "Senador"], ["partido", "Partido"], ["uf", "Estado"],
+      ["pct_com_governo", "% com o governo"], ["votos_comparaveis", "Votos comparáveis"],
+      ["ausencias", "Ausências e licenças"], ["votos_secretos", "Votos secretos"]
+    ])
+  : html`<div class="vazio">Nenhum senador com esses filtros.</div>`);
 ```
 
-<p class="muted">Senadores com menos de 20 votos comparáveis no período ficam fora da lista. <a href="./metodologia">Metodologia</a>.</p>
+<p class="muted">Senadores com menos de 20 votos comparáveis no período ficam fora da lista. <a href="./metodologia">Como funciona</a>.</p>

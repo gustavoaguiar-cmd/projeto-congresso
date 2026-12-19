@@ -1,17 +1,107 @@
-/* Estilo próprio do site, sobre o tema claro. */
+/* Projeto Congresso: identidade visual sobre o tema claro do Framework. */
 @import url("observablehq:default.css");
 @import url("observablehq:theme-air.css");
 
-.lista-votacoes details.votacao { border-bottom: 1px solid #e5e7eb; padding: 0.4rem 0; }
-.lista-votacoes summary { cursor: pointer; display: flex; flex-wrap: wrap; gap: 0.25rem 0.75rem; align-items: baseline; }
-.lista-votacoes summary .data { color: #6b7280; font-variant-numeric: tabular-nums; min-width: 6.5rem; }
-.lista-votacoes summary .o-que { color: #374151; }
-.lista-votacoes .selo { margin-left: auto; font-size: 0.85em; color: #374151; background: #f3f4f6; border-radius: 4px; padding: 0 0.4rem; }
+:root {
+  --tinta: #0f172a;          /* texto principal */
+  --tinta-suave: #475569;    /* texto secundário */
+  --linha: #e2e8f0;          /* bordas */
+  --fundo-suave: #f8fafc;
+  --primaria: #0f766e;       /* verde-azulado: neutro, sem cor de partido */
+  --primaria-clara: #ccfbf1;
+  --acento: #b45309;         /* âmbar escuro, para destaques */
+  --theme-foreground-focus: var(--primaria);
+  --sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --serif: var(--sans);
+}
+
+body { font-family: var(--sans); color: var(--tinta); }
+#observablehq-main { max-width: 1120px; }
+h1, h2, h3 { font-family: var(--sans); letter-spacing: -0.02em; color: var(--tinta); }
+h1 { font-weight: 800; font-size: 2.2rem; }
+h2 { font-weight: 750; margin-top: 2.5rem; }
+p, li { max-width: 760px; line-height: 1.6; }
+a { color: var(--primaria); }
+.muted { color: var(--tinta-suave); font-size: 0.92rem; }
+
+/* Topo */
+#observablehq-header { border-bottom: 1px solid var(--linha); background: #fff; }
+.topo { display: flex; align-items: center; justify-content: space-between; gap: 1rem; flex-wrap: wrap; width: 100%; }
+.topo .marca { font-weight: 800; font-size: 1.05rem; color: var(--tinta); text-decoration: none; letter-spacing: -0.01em; }
+.topo .marca-icone { color: var(--primaria); }
+.topo .menu { display: flex; gap: 0.25rem; flex-wrap: wrap; }
+.topo .menu a { color: var(--tinta-suave); text-decoration: none; padding: 0.35rem 0.7rem; border-radius: 8px; font-weight: 550; }
+.topo .menu a:hover { background: var(--fundo-suave); color: var(--tinta); }
+.topo .menu a.ativo { background: var(--primaria-clara); color: var(--primaria); }
+
+/* Destaque de abertura */
+.hero { background: var(--tinta); color: #fff; border-radius: 18px; padding: 2.5rem 2rem; margin: 1rem 0 1.5rem; }
+.hero h1 { color: #fff; font-size: clamp(1.8rem, 4vw, 2.8rem); margin: 0 0 0.75rem; max-width: 820px; }
+.hero p { color: #cbd5e1; font-size: 1.1rem; margin: 0 0 1.5rem; }
+.hero .botoes { display: flex; gap: 0.75rem; flex-wrap: wrap; }
+.botao { display: inline-block; padding: 0.65rem 1.1rem; border-radius: 10px; font-weight: 650; text-decoration: none; }
+.botao.cheio { background: #2dd4bf; color: var(--tinta); }
+.botao.vazado { border: 1px solid #475569; color: #fff; }
+
+/* Números e cartões */
+.numeros { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 1rem; margin: 1rem 0; }
+.numero { background: #fff; border: 1px solid var(--linha); border-radius: 14px; padding: 1rem 1.2rem; }
+.numero .rotulo { color: var(--tinta-suave); font-size: 0.85rem; font-weight: 600; text-transform: uppercase; letter-spacing: 0.04em; }
+.numero .valor { font-size: 2rem; font-weight: 800; color: var(--primaria); font-variant-numeric: tabular-nums; }
+.cartoes { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 1rem; }
+.cartao { background: #fff; border: 1px solid var(--linha); border-radius: 14px; padding: 1.1rem 1.2rem; }
+.cartao h3 { margin: 0 0 0.4rem; font-size: 1.05rem; }
+.cartao p { margin: 0; color: var(--tinta-suave); font-size: 0.95rem; }
+.cartao .passo { display: inline-block; width: 1.8rem; height: 1.8rem; border-radius: 50%; background: var(--primaria-clara); color: var(--primaria); font-weight: 800; text-align: center; line-height: 1.8rem; margin-bottom: 0.5rem; }
+.cartao.breve { border-style: dashed; background: var(--fundo-suave); }
+.card { border-radius: 14px; border: 1px solid var(--linha); background: #fff; }
+
+/* Barra de filtros */
+.filtros { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 0.75rem; background: var(--fundo-suave); border: 1px solid var(--linha); border-radius: 14px; padding: 1rem; margin: 1rem 0; }
+.filtros form, form.busca { display: block !important; width: 100%; margin: 0; }
+.filtros label, form.busca label { display: block; width: auto !important; font-size: 0.78rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; color: var(--tinta-suave); margin-bottom: 0.3rem; padding: 0; }
+.filtros select, form.busca input { width: 100% !important; max-width: none !important; font: inherit; padding: 0.45rem 0.6rem; border: 1px solid #cbd5e1; border-radius: 8px; background: #fff; }
+form.busca { margin: 0.5rem 0 1rem; max-width: 520px; }
+form.busca output { color: var(--tinta-suave); font-size: 0.9rem; }
+
+/* Lista de votações que abre ao tocar */
+.lista-votacoes { border: 1px solid var(--linha); border-radius: 14px; background: #fff; overflow: hidden; }
+.lista-votacoes details.votacao { border-bottom: 1px solid var(--linha); }
+.lista-votacoes details.votacao:last-child { border-bottom: none; }
+.lista-votacoes summary { cursor: pointer; display: flex; flex-wrap: wrap; gap: 0.25rem 0.9rem; align-items: baseline; padding: 0.75rem 1rem; list-style: none; }
+.lista-votacoes summary::-webkit-details-marker { display: none; }
+.lista-votacoes summary::before { content: "▸"; color: var(--primaria); }
+.lista-votacoes details[open] summary::before { content: "▾"; }
+.lista-votacoes summary:hover { background: var(--fundo-suave); }
+.lista-votacoes summary .data { color: var(--tinta-suave); font-variant-numeric: tabular-nums; min-width: 6.2rem; }
+.lista-votacoes summary .o-que { color: var(--tinta-suave); }
+.lista-votacoes .selo { margin-left: auto; font-size: 0.85rem; font-weight: 600; color: var(--tinta); background: #f1f5f9; border-radius: 999px; padding: 0.1rem 0.7rem; }
 .lista-votacoes .selo.seguiu { background: #dcfce7; color: #166534; }
 .lista-votacoes .selo.contrariou { background: #fee2e2; color: #991b1b; }
-.lista-votacoes .detalhe { background: #f9fafb; border-left: 3px solid #3b5bdb; margin: 0.5rem 0 0.25rem; padding: 0.25rem 0.75rem; }
-.tabela-rolagem { overflow-x: auto; max-height: 70vh; overflow-y: auto; }
-table.tabela { border-collapse: collapse; width: 100%; font-size: 0.9em; }
-table.tabela th { position: sticky; top: 0; background: #fff; text-align: left; border-bottom: 2px solid #d1d5db; padding: 0.3rem 0.5rem; }
-table.tabela td { border-bottom: 1px solid #eee; padding: 0.3rem 0.5rem; }
+.lista-votacoes .detalhe { background: var(--fundo-suave); border-top: 1px solid var(--linha); padding: 0.5rem 1rem 0.75rem 2rem; }
+
+/* Tabelas */
+.tabela-rolagem { overflow: auto; max-height: 75vh; border: 1px solid var(--linha); border-radius: 14px; background: #fff; }
+table.tabela { border-collapse: collapse; width: 100%; font-size: 0.93rem; }
+table.tabela th { position: sticky; top: 0; background: #fff; text-align: left; border-bottom: 2px solid var(--linha); padding: 0.6rem 0.8rem; font-size: 0.78rem; text-transform: uppercase; letter-spacing: 0.04em; color: var(--tinta-suave); white-space: nowrap; }
+table.tabela td { border-bottom: 1px solid #f1f5f9; padding: 0.55rem 0.8rem; }
+table.tabela tr:hover td { background: var(--fundo-suave); }
 table.tabela td.num { text-align: right; font-variant-numeric: tabular-nums; }
+table.tabela a { font-weight: 600; text-decoration: none; }
+.vazio { padding: 1.5rem; text-align: center; color: var(--tinta-suave); border: 1px dashed var(--linha); border-radius: 14px; }
+
+/* Barra de % */
+.barra { background: #f1f5f9; border-radius: 999px; height: 10px; overflow: hidden; margin: 0.5rem 0; }
+.barra > span { display: block; height: 100%; background: var(--primaria); border-radius: 999px; }
+.chips { display: flex; gap: 0.4rem; flex-wrap: wrap; margin: 0.25rem 0 1rem; }
+.chip { background: #f1f5f9; border-radius: 999px; padding: 0.15rem 0.7rem; font-size: 0.9rem; font-weight: 600; color: var(--tinta-suave); }
+
+.rodape { color: var(--tinta-suave); font-size: 0.85rem; }
+
+@media (max-width: 640px) {
+  .hero { padding: 1.6rem 1.2rem; }
+  .lista-votacoes summary .selo { margin-left: 0; }
+}
+
+/* Escolha de período (radio) */
+form label + div input[type=radio] { accent-color: var(--primaria); }

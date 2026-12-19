@@ -1,8 +1,8 @@
 ---
-title: Metodologia
+title: Como funciona
 ---
 
-# Metodologia
+# Como funciona
 
 ## O que é medido
 

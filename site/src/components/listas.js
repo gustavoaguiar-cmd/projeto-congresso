@@ -40,7 +40,7 @@ export function listaVotacoes(itens, {limite = 200, comVoto = false} = {}) {
 }
 
 // Tabela simples de parlamentares, com o nome virando link quando há `link`.
-export function tabelaParlamentares(linhas, colunas, {link, limite = 600} = {}) {
+export function tabelaParlamentares(linhas, colunas, {link, limite = 1000} = {}) {
   const mostradas = linhas.slice(0, limite);
   return html`<div class="tabela-rolagem"><table class="tabela">
     <thead><tr>${colunas.map(([, titulo]) => html`<th>${titulo}</th>`)}</tr></thead>
