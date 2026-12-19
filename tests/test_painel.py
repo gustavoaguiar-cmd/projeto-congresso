@@ -22,7 +22,8 @@ def test_painel(tmp_path, monkeypatch):
             ('V2', DATE '2025-03-11', 'Aprovada a Proposição', 1, 1, 2, 'PLEN'),
             ('V3', DATE '2025-03-12', 'Aprovado (simbólica)', 1, 0, 0, 'PLEN'),
             ('V4', DATE '2025-03-13', 'Aprovada a Proposição', 1, 1, 0, 'PLEN'),
-            ('V5', DATE '2025-03-14', 'Aprovada a Proposição', 1, 0, 0, 'PLEN')
+            ('V5', DATE '2025-03-14', 'Aprovada a Proposição', 1, 0, 0, 'PLEN'),
+            ('V6', DATE '2025-03-15', 'Aprovada a Proposição', 1, 1, 1, 'PLEN')
         ) t(id, data, descricao, aprovacao, votosSim, votosNao, siglaOrgao)
     """, f"{pasta}/votacoes-2025.parquet")
 
@@ -36,12 +37,14 @@ def test_painel(tmp_path, monkeypatch):
             ('V4', 'Sim', 1, 'Ana', 'AAA', 'SP', 57),
             ('V4', 'Abstenção', 2, 'Bia', 'BBB', 'RJ', 57),
             ('V5', 'Abstenção', 1, 'Ana', 'AAA', 'SP', 57),
-            ('V5', 'Obstrução', 2, 'Bia', 'BBB', 'RJ', 57)
+            ('V5', 'Obstrução', 2, 'Bia', 'BBB', 'RJ', 57),
+            ('V6', 'Sim', 1, 'Ana', 'AAA', 'SP', 57),
+            ('V6', 'Não', 2, 'Bia', 'BBB', 'RJ', 57)
         ) t(idVotacao, voto, deputado_id, deputado_nome, deputado_siglaPartido, deputado_siglaUf, deputado_idLegislatura)
     """, f"{pasta}/votacoesVotos-2025.parquet")
 
     criar_parquet("""
-        SELECT * FROM (VALUES ('V1', 'Governo', 'Sim'), ('V2', 'Governo', 'Não'), ('V2', 'PT', 'Sim'),
+        SELECT * FROM (VALUES ('V1', 'Governo', 'Sim'), ('V2', 'GOV.', 'Não'), ('V2', 'PT', 'Sim'),
                               ('V4', 'Governo', 'Liberado'), ('V5', 'Governo', 'Sim'))
         t(idVotacao, siglaBancada, orientacao)
     """, f"{pasta}/votacoesOrientacoes-2025.parquet")
@@ -51,6 +54,14 @@ def test_painel(tmp_path, monkeypatch):
                               ('V2', 'PL 10/2025', 'Dispõe sobre X', 'PL'))
         t(idVotacao, proposicao_titulo, proposicao_ementa, proposicao_siglaTipo)
     """, f"{pasta}/votacoesProposicoes-2025.parquet")
+
+    # Ana é a líder do governo desde 2025. Na V6 não houve orientação registrada.
+    duckdb.sql(f"""
+        COPY (SELECT {{'id': 1}} AS parlamentar, 'Líder' AS titulo,
+                     {{'tipo': 'Governo na CD', 'nome': 'Governo na CD'}} AS bancada,
+                     DATE '2025-01-01' AS dataInicio, NULL::DATE AS dataFim)
+        TO '{pasta}/lideres.parquet' (FORMAT parquet)
+    """)
 
     # Ana teve 3 mandatos; Bia, 1.
     criar_parquet("""
@@ -62,11 +73,13 @@ def test_painel(tmp_path, monkeypatch):
     saida = tmp_path / "data/parquet/painel"
     votacoes = duckdb.sql(f"SELECT idVotacao, tipo_votacao FROM '{saida}/votacoes_plenario.parquet' ORDER BY 1").fetchall()
     # A simbólica (V3) fica de fora; a V1 é classificada como urgência.
-    assert votacoes == [("V1", "urgência"), ("V2", "mérito"), ("V4", "mérito"), ("V5", "mérito")]
+    assert votacoes == [
+        ("V1", "urgência"), ("V2", "mérito"), ("V4", "mérito"), ("V5", "mérito"), ("V6", "mérito"),
+    ]
 
     rotulos = duckdb.sql(f"""
         SELECT idVotacao, nome, alinhamento FROM '{saida}/votos_deputados.parquet'
-        WHERE idVotacao IN ('V4', 'V5') ORDER BY 1, 2
+        WHERE idVotacao IN ('V4', 'V5', 'V6') ORDER BY 1, 2
     """).fetchall()
     # Liberado não conta; abstenção não conta; obstrução contra orientação Sim = contrariou.
     assert rotulos == [
@@ -74,12 +87,16 @@ def test_painel(tmp_path, monkeypatch):
         ("V4", "Bia", "governo liberou"),
         ("V5", "Ana", "absteve-se"),
         ("V5", "Bia", "contrariou"),
+        # V6: orientação inferida do voto da líder (Ana). O voto dela vira referência.
+        ("V6", "Ana", "líder do governo (referência)"),
+        ("V6", "Bia", "contrariou"),
     ]
 
     governismo = duckdb.sql(f"""
         SELECT nome, pct_com_governo, mandatos_desde_1983
         FROM '{saida}/governismo.parquet' ORDER BY nome
     """).fetchall()
-    # Ana: seguiu 2 de 2 comparáveis (100%). Bia: contrariou 3 de 3 (0%).
+    # Ana: seguiu 2 de 2 comparáveis (100%). Bia: contrariou 4 de 4 (0%).
+    # A V2 usa a grafia antiga "GOV." e precisa ser reconhecida.
     # Bia aparece duas vezes na legislatura 57 da lista, mas conta 1 mandato.
     assert governismo == [("Ana", 100.0, 3), ("Bia", 0.0, 1)]

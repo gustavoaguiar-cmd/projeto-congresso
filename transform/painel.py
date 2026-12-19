@@ -43,10 +43,33 @@ projetos AS (
     GROUP BY idVotacao
 ),
 governo AS (
-    SELECT idVotacao, any_value(orientacao) AS orient_governo
+    -- Até 2022 a Câmara registrava a bancada do governo como "GOV.";
+    -- de 2023 em diante, como "Governo". Aceitamos as duas grafias.
+    SELECT idVotacao,
+           first(orientacao ORDER BY siglaBancada = 'Governo' DESC) AS orient_governo
     FROM {tabela('votacoesOrientacoes')}
-    WHERE siglaBancada = 'Governo'
+    WHERE siglaBancada IN ('Governo', 'GOV.') AND orientacao IS NOT NULL
     GROUP BY idVotacao
+),
+lider_governo AS (
+    -- Quem era o Líder do Governo na Câmara em cada período.
+    SELECT parlamentar.id AS deputado_id,
+           dataInicio,
+           coalesce(dataFim, DATE '2099-12-31') AS dataFim  -- sem fim = ainda no cargo
+    FROM read_parquet('{ORIGEM}/lideres.parquet')
+    WHERE bancada.nome = 'Governo na CD' AND titulo = 'Líder'
+),
+voto_do_lider AS (
+    -- Como o líder do governo votou em cada votação (só Sim ou Não).
+    SELECT vt.idVotacao,
+           any_value(vt.voto)        AS voto_lider,
+           any_value(vt.deputado_id) AS lider_id
+    FROM {tabela('votacoesVotos')} vt
+    JOIN {tabela('votacoes')} v ON v.id = vt.idVotacao
+    JOIN lider_governo l
+      ON l.deputado_id = vt.deputado_id AND v.data BETWEEN l.dataInicio AND l.dataFim
+    WHERE vt.voto IN ('Sim', 'Não')
+    GROUP BY vt.idVotacao
 )
 SELECT v.id AS idVotacao,
        v.data,
@@ -65,11 +88,17 @@ SELECT v.id AS idVotacao,
            WHEN v.descricao ILIKE '%requerimento%' THEN 'requerimento'
            ELSE 'mérito'
        END AS tipo_votacao,
-       g.orient_governo
+       -- Orientação explícita quando existe; senão, o voto do líder do governo.
+       coalesce(g.orient_governo, vl.voto_lider) AS orient_governo,
+       CASE WHEN g.orient_governo IS NOT NULL THEN 'explícita'
+            WHEN vl.voto_lider IS NOT NULL    THEN 'inferida: voto do líder do governo'
+       END AS fonte_orientacao,
+       vl.lider_id
 FROM {tabela('votacoes')} v
 JOIN nominais n ON n.idVotacao = v.id
 LEFT JOIN projetos p ON p.idVotacao = v.id
 LEFT JOIN governo g  ON g.idVotacao = v.id
+LEFT JOIN voto_do_lider vl ON vl.idVotacao = v.id
 WHERE v.siglaOrgao = 'PLEN'
 """
 
@@ -88,12 +117,17 @@ SELECT vp.idVotacao,
        vt.deputado_idLegislatura AS legislatura,
        vt.voto,
        vp.orient_governo,
+       vp.fonte_orientacao,
        -- Classificação de cada voto em relação ao governo. Nada fica sem rótulo:
        -- assim fica claro POR QUE um voto não entra na conta do governismo.
        CASE
            WHEN vt.voto IS NULL                        THEN 'sem registro'
            WHEN vt.voto = 'Artigo 17'                  THEN 'presidiu a sessão'
            WHEN vp.orient_governo IS NULL              THEN 'governo não orientou'
+           -- Quando a orientação foi inferida do voto do líder, o voto dele mesmo
+           -- não pode contar: ele "seguiria" a si próprio.
+           WHEN vp.fonte_orientacao LIKE 'inferida%' AND vt.deputado_id = vp.lider_id
+                                                       THEN 'líder do governo (referência)'
            WHEN vp.orient_governo = 'Liberado'         THEN 'governo liberou'
            WHEN vt.voto = 'Abstenção'                  THEN 'absteve-se'
            WHEN vt.voto = vp.orient_governo            THEN 'seguiu'
@@ -169,11 +203,13 @@ def main() -> None:
         linhas = con.sql(f"SELECT count(*) FROM {nome}").fetchall()[0][0]
         print(f"{nome}: {linhas:,} linhas".replace(",", "."))
 
-    print("\n=== Votações nominais do plenário por tipo ===")
+    print("\n=== Orientação do governo por ano: explícita, inferida ou ausente ===")
     con.sql("""
-        SELECT tipo_votacao, count(*) votacoes,
-               count(orient_governo) AS com_orientacao_do_governo
-        FROM votacoes_plenario GROUP BY 1 ORDER BY 2 DESC
+        SELECT year(data) ano, count(*) votacoes,
+               count(*) FILTER (WHERE fonte_orientacao = 'explícita') AS explicita,
+               count(*) FILTER (WHERE fonte_orientacao LIKE 'inferida%') AS inferida,
+               count(*) FILTER (WHERE fonte_orientacao IS NULL) AS sem_orientacao
+        FROM votacoes_plenario GROUP BY 1 ORDER BY 1
     """).show()
 
     print("\n=== Como os votos se distribuem em relação ao governo ===")
