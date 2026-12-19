@@ -35,7 +35,7 @@ PASTA_PARQUET = Path("data/parquet/camara")
 # Tempo máximo para um download inteiro. O timeout do httpx vale por pedaço:
 # um servidor que manda bytes a conta-gotas nunca estoura esse limite e
 # poderia travar a coleta por uma hora. Este limite vale para o arquivo todo.
-LIMITE_DOWNLOAD = 10 * 60  # 10 minutos
+LIMITE_DOWNLOAD = 5 * 60  # 5 minutos
 
 def montar_url(tema: str, ano: int) -> str:
     """Devolve o endereço do arquivo de um tema num ano."""
@@ -46,14 +46,18 @@ def montar_url(tema: str, ano: int) -> str:
 def baixar(cliente: httpx.Client, url: str, destino: Path) -> None:
     """Baixa um arquivo em pedaços, sem carregar tudo na memória de uma vez."""
     inicio = time.monotonic()  # relógio que só anda para frente
+    # Baixa para um arquivo temporário e só troca no fim: se o download falhar
+    # no meio, a cópia anterior (do cache) continua inteira.
+    temporario = destino.with_suffix(destino.suffix + ".parcial")
     with cliente.stream("GET", url) as resposta:
         resposta.raise_for_status()
-        with destino.open("wb") as arquivo:
+        with temporario.open("wb") as arquivo:
             for pedaco in resposta.iter_bytes():
                 arquivo.write(pedaco)
                 if time.monotonic() - inicio > LIMITE_DOWNLOAD:
                     # Lança um erro de timeout: o @REPETIR tenta de novo.
                     raise httpx.ReadTimeout(f"download passou de {LIMITE_DOWNLOAD}s")
+    temporario.replace(destino)  # troca atômica: o arquivo antigo só sai quando o novo está completo
 
 
 def converter_para_parquet(csv: Path, parquet: Path) -> tuple[int, list[str]]:
@@ -90,9 +94,13 @@ def coletar_votacoes(anos: list[int], forcar: bool = False) -> list[str]:
                     try:
                         baixar(cliente, montar_url(tema, ano), csv)
                     except httpx.HTTPError as erro:
-                        print(f"{nome}: FALHOU. {type(erro).__name__}: {erro}")
-                        falhas.append(nome)
-                        continue
+                        if csv.exists():
+                            # A Câmara não respondeu, mas temos a cópia da última execução.
+                            print(f"{nome}: download falhou ({type(erro).__name__}); usando a cópia anterior")
+                        else:
+                            print(f"{nome}: FALHOU. {type(erro).__name__}: {erro}")
+                            falhas.append(nome)
+                            continue
                 try:
                     linhas, colunas = converter_para_parquet(csv, parquet)
                 except duckdb.Error as erro:
