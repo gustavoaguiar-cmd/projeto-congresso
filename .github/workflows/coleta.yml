@@ -42,6 +42,7 @@ jobs:
 
       # Monta as tabelas de análise: votações, votos de cada deputado e governismo.
       - run: uv run python -m transform.painel
+      - run: uv run python -m transform.painel_senado
 
       # Guarda os Parquet por 30 dias. "if: always()" guarda mesmo se algo falhar.
       - uses: actions/upload-artifact@v4
