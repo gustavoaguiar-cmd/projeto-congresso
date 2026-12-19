@@ -227,6 +227,106 @@ def mandatos(con: duckdb.DuckDBPyConnection) -> None:
     """)
 
 
+# Código IBGE da UF -> sigla (usado quando a emenda é destinada ao estado inteiro).
+UF_IBGE = {
+    11: "RO", 12: "AC", 13: "AM", 14: "RR", 15: "PA", 16: "AP", 17: "TO", 21: "MA", 22: "PI",
+    23: "CE", 24: "RN", 25: "PB", 26: "PE", 27: "AL", 28: "SE", 29: "BA", 31: "MG", 32: "ES",
+    33: "RJ", 35: "SP", 41: "PR", 42: "SC", 43: "RS", 50: "MS", 51: "MT", 52: "GO", 53: "DF",
+}
+
+
+def localizar_pagamentos(con: duckdb.DuckDBPyConnection) -> None:
+    """Onde o dinheiro foi aplicado, e não só onde foi pago.
+
+    Parte dos pagamentos vai para quem opera o repasse ou executa a emenda em nome
+    do governo federal: a Caixa e o Banco do Brasil (convênios e contratos de
+    repasse) ou empresas pagas em Brasília. Nesses casos o favorecido está em
+    Brasília, mas o dinheiro é aplicado em outro lugar. Para eles usamos, nesta ordem:
+    1. o local do convênio da emenda (se houver vários, o pagamento é dividido
+       na proporção do valor de cada convênio);
+    2. o local de aplicação indicado na própria emenda (município ou estado).
+    Os demais pagamentos ficam no município do favorecido.
+    """
+    ufs = ", ".join(f"({c}, '{s}')" for c, s in UF_IBGE.items())
+    con.sql(f"CREATE TABLE uf_ibge AS SELECT * FROM (VALUES {ufs}) t(codigo, sigla)")
+    # Local de cada convênio: "CAMPINAS - SP" vira município e UF; "(UF)" e "Nacional" ficam de fora.
+    con.sql(f"""
+        CREATE TABLE local_convenio AS
+        WITH c AS (
+            SELECT "Código da Emenda" AS codigo_emenda,
+                   regexp_extract("Localidade do gasto", '^(.*) - ([A-Z]{{2}})$', 1) AS municipio,
+                   regexp_extract("Localidade do gasto", '^(.*) - ([A-Z]{{2}})$', 2) AS uf,
+                   try_cast(replace(replace("Valor Convênio", '.', ''), ',', '.') AS DOUBLE) AS valor
+            FROM '{EMENDAS}/convenios.parquet'
+            WHERE regexp_matches("Localidade do gasto", '^.* - [A-Z]{{2}}$')
+        )
+        SELECT codigo_emenda, municipio, uf,
+               sum(valor) / sum(sum(valor)) OVER (PARTITION BY codigo_emenda) AS fracao
+        FROM c
+        GROUP BY 1, 2, 3
+        HAVING sum(valor) > 0
+    """)
+    # Local de aplicação escrito na emenda; só quando a emenda tem um local só.
+    con.sql(f"""
+        CREATE TABLE local_emenda AS
+        WITH e AS (
+            SELECT "Código da Emenda" AS codigo_emenda,
+                   CASE WHEN regexp_matches("Localidade de aplicação do recurso", '^.* - [A-Z]{{2}}$')
+                        THEN regexp_extract("Localidade de aplicação do recurso", '^(.*) - ([A-Z]{{2}})$', 1)
+                        ELSE '(estado, sem município)' END AS municipio,
+                   coalesce(
+                       nullif(regexp_extract("Localidade de aplicação do recurso", '^.* - ([A-Z]{{2}})$', 1), ''),
+                       u.sigla) AS uf
+            FROM '{EMENDAS}/emendas.parquet' e
+            LEFT JOIN uf_ibge u ON u.codigo = try_cast(e."Código UF IBGE" AS INT)
+        )
+        SELECT codigo_emenda, any_value(municipio) AS municipio, any_value(uf) AS uf
+        FROM e WHERE uf IS NOT NULL
+        GROUP BY 1
+        HAVING count(DISTINCT (municipio, uf)) = 1
+    """)
+    con.sql("""
+        CREATE TABLE pagamentos_local AS
+        WITH marcados AS (
+            SELECT p.*,
+                   (upper(strip_accents(coalesce(p.municipio_destino, ''))) = 'BRASILIA'
+                    OR p.favorecido ILIKE '%CAIXA ECONOMICA FEDERAL%'
+                    OR p.favorecido ILIKE '%BANCO DO BRASIL%') AS intermediario
+            FROM pagamentos p
+        )
+        -- Pagamentos diretos ao município, ao estado ou à entidade do lugar: ficam onde estão.
+        SELECT * EXCLUDE (intermediario), uf_destino AS uf_aplicacao,
+               municipio_destino AS municipio_aplicacao, 'favorecido' AS origem_local
+        FROM marcados WHERE NOT intermediario
+        UNION ALL
+        -- Intermediários com convênio: divididos entre os locais dos convênios.
+        SELECT m.* EXCLUDE (intermediario, valor), m.valor * c.fracao AS valor,
+               c.uf, c.municipio, 'convênio'
+        FROM marcados m JOIN local_convenio c USING (codigo_emenda)
+        WHERE m.intermediario
+        UNION ALL
+        -- Intermediários sem convênio: local escrito na emenda; sem ele, fica onde foi pago.
+        SELECT m.* EXCLUDE (intermediario),
+               coalesce(e.uf, m.uf_destino),
+               coalesce(e.municipio, m.municipio_destino),
+               CASE WHEN e.uf IS NOT NULL THEN 'local da emenda' ELSE 'favorecido' END
+        FROM marcados m
+        LEFT JOIN local_emenda e USING (codigo_emenda)
+        WHERE m.intermediario
+          AND NOT EXISTS (SELECT 1 FROM local_convenio c WHERE c.codigo_emenda = m.codigo_emenda)
+    """)
+    print("\n=== Onde o dinheiro foi aplicado (emendas individuais ligadas a parlamentar) ===")
+    con.sql("""
+        SELECT origem_local, round(sum(valor) / 1e9, 2) AS bilhoes,
+               round(100 * sum(valor) / sum(sum(valor)) OVER (), 1) AS pct
+        FROM pagamentos_local GROUP BY 1 ORDER BY 2 DESC
+    """).show()
+    con.sql("""
+        SELECT round(abs((SELECT sum(valor) FROM pagamentos) - (SELECT sum(valor) FROM pagamentos_local)), 2)
+               AS diferenca_total_reais
+    """).show()
+
+
 def main() -> None:
     PAINEL.mkdir(parents=True, exist_ok=True)
     con = duckdb.connect()
@@ -316,6 +416,8 @@ def main() -> None:
     for codigo, achados in sorted(AMBIGUOS.items()):
         print(f"  {codigo}: " + " | ".join(f"{c} {i} {nomes_de.get((c, i), [])[:2]}" for c, i in achados))
 
+    localizar_pagamentos(con)
+
     # 3. Total pago por parlamentar e governo, por tipo de emenda individual.
     con.sql(f"""
         CREATE TABLE emendas_parlamentar AS
@@ -323,8 +425,10 @@ def main() -> None:
                sum(p.valor) AS total_pago,
                sum(p.valor) FILTER (WHERE p.tipo_emenda ILIKE '%Especiais%') AS pago_transferencia_especial,
                sum(p.valor) FILTER (WHERE p.tipo_emenda ILIKE '%Finalidade Definida%') AS pago_finalidade_definida,
-               count(DISTINCT p.municipio_destino) AS municipios_atendidos
-        FROM pagamentos p
+               count(DISTINCT (p.municipio_aplicacao, p.uf_aplicacao))
+                   FILTER (WHERE p.municipio_aplicacao IS NOT NULL
+                           AND p.municipio_aplicacao <> '(estado, sem município)') AS municipios_atendidos
+        FROM pagamentos_local p
         JOIN read_csv('{GOVERNOS}') gv
           ON p.mes BETWEEN gv.inicio::DATE AND coalesce(gv.fim::DATE, DATE '2099-12-31')
         GROUP BY 1, 2, 3
@@ -339,12 +443,12 @@ def main() -> None:
             -- guardando os nomes dos três favorecidos que mais receberam ali.
             WITH por_favorecido AS (
                 SELECT p.casa, p.parlamentar_id, gv.presidente AS governo,
-                       p.uf_destino AS uf,
-                       coalesce(nullif(trim(p.municipio_destino), ''), '(estado, sem município)') AS municipio,
+                       p.uf_aplicacao AS uf,
+                       coalesce(nullif(trim(p.municipio_aplicacao), ''), '(estado, sem município)') AS municipio,
                        p.favorecido,
                        sum(p.valor) AS total,
                        coalesce(sum(p.valor) FILTER (WHERE p.tipo_emenda ILIKE '%Especiais%'), 0) AS pix
-                FROM pagamentos p
+                FROM pagamentos_local p
                 JOIN read_csv('{GOVERNOS}') gv
                   ON p.mes BETWEEN gv.inicio::DATE AND coalesce(gv.fim::DATE, DATE '2099-12-31')
                 GROUP BY 1, 2, 3, 4, 5, 6

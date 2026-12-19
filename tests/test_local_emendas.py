@@ -1,0 +1,43 @@
+"""O pagamento à Caixa em Brasília vai para o município do convênio (ou da emenda)."""
+
+import duckdb
+
+import transform.emendas as te
+
+
+def test_intermediario_vai_para_o_local_do_convenio(tmp_path, monkeypatch):
+    monkeypatch.setattr(te, "EMENDAS", tmp_path)
+    duckdb.sql("""
+        SELECT * FROM (VALUES
+            ('E1', 'CAMPINAS - SP', '300000,00'),
+            ('E1', 'SOROCABA - SP', '100000,00'),
+            ('E1', 'SÃO PAULO (UF)', '999,00')
+        ) t("Código da Emenda", "Localidade do gasto", "Valor Convênio")
+    """).to_parquet(str(tmp_path / "convenios.parquet"))
+    duckdb.sql("""
+        SELECT * FROM (VALUES
+            ('E1', 'SÃO PAULO (UF)', '35'),
+            ('E2', 'RECIFE - PE', '26'),
+            ('E3', 'PERNAMBUCO (UF)', '26')
+        ) t("Código da Emenda", "Localidade de aplicação do recurso", "Código UF IBGE")
+    """).to_parquet(str(tmp_path / "emendas.parquet"))
+    con = duckdb.connect()
+    con.sql("""
+        CREATE TABLE pagamentos AS SELECT * FROM (VALUES
+            ('E1', 'DF', 'BRASÍLIA', 'CAIXA ECONOMICA FEDERAL', 400.0),
+            ('E2', 'DF', 'BRASÍLIA', 'EMPRESA TESTE LTDA', 50.0),
+            ('E3', 'DF', 'BRASÍLIA', 'BANCO DO BRASIL SA', 10.0),
+            ('E4', 'PE', 'CARUARU', 'MUNICIPIO DE CARUARU', 70.0)
+        ) t(codigo_emenda, uf_destino, municipio_destino, favorecido, valor)
+    """)
+    te.localizar_pagamentos(con)
+    linhas = sorted(con.sql(
+        "SELECT codigo_emenda, uf_aplicacao, municipio_aplicacao, round(valor, 2), origem_local FROM pagamentos_local"
+    ).fetchall())
+    assert linhas == [
+        ("E1", "SP", "CAMPINAS", 300.0, "convênio"),
+        ("E1", "SP", "SOROCABA", 100.0, "convênio"),
+        ("E2", "PE", "RECIFE", 50.0, "local da emenda"),
+        ("E3", "PE", "(estado, sem município)", 10.0, "local da emenda"),
+        ("E4", "PE", "CARUARU", 70.0, "favorecido"),
+    ]
