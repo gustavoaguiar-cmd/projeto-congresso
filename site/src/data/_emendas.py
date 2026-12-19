@@ -24,7 +24,7 @@ def emendas_de(casa: str) -> dict:
                                           "finalidade": fin, "municipios": municipios})
     # Períodos em ordem cronológica (o mais antigo primeiro).
     ordem = {p: i for i, (p,) in enumerate(duckdb.sql(
-        f"SELECT presidente FROM read_csv('{GOVERNOS}') ORDER BY inicio").fetchall())}
+        f"SELECT mandato FROM read_csv('{GOVERNOS}') ORDER BY inicio").fetchall())}
     for item in saida.values():
         item["por_governo"].sort(key=lambda g: ordem.get(g["governo"], 99))
     if destinos.exists():

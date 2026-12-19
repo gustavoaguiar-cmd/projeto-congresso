@@ -23,10 +23,16 @@ resumo = {
     "emendas_pct_ligado": json.loads((PAINEL / "emendas_cobertura.json").read_text())["pct_valor_ligado"]
     if (PAINEL / "emendas_cobertura.json").exists() else None,
     "governos": [
-        {"presidente": p, "nome_curto": n, "partido": pa, "inicio": str(i), "fim": None if f is None else str(f)}
-        for p, n, pa, i, f in duckdb.sql(
-            f"SELECT presidente, nome_curto, partido_na_posse, inicio, fim FROM read_csv('{GOVERNOS}')"
-        ).fetchall()
+        {"mandato": m, "presidente": p, "nome_curto": n, "partido": pa, "inicio": str(i),
+         "fim": None if f is None else str(f), "atual": atual}
+        # Só os mandatos já iniciados (um mandato futuro ainda não tem dados).
+        for m, p, n, pa, i, f, atual in duckdb.sql(f"""
+            SELECT mandato, presidente, nome_curto, partido_na_posse, inicio, fim,
+                   current_date BETWEEN inicio::DATE AND coalesce(fim::DATE, DATE '2099-12-31')
+            FROM read_csv('{GOVERNOS}')
+            WHERE inicio::DATE <= current_date
+            ORDER BY inicio
+        """).fetchall()
     ],
 }
 print(json.dumps(resumo, ensure_ascii=False))

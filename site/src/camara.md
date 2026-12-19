@@ -20,7 +20,7 @@ const governo = view(Inputs.radio(governos, {label: "Período", format: rotuloGo
 ```
 
 ```js
-const doPeriodo = parlamentares.filter((d) => d.governo === governo.presidente);
+const doPeriodo = parlamentares.filter((d) => d.governo === governo.mandato);
 const confiaveis = doPeriodo.filter((d) => !d.amostra_pequena);
 ```
 
@@ -28,7 +28,7 @@ const confiaveis = doPeriodo.filter((d) => !d.amostra_pequena);
 
 Média do % de votos iguais à orientação do governo, entre os deputados de cada partido.
 
-<div class="card">${resize((width) => barrasPartidos(partidos.filter((d) => d.governo === governo.presidente), {width}))}</div>
+<div class="card">${resize((width) => barrasPartidos(partidos.filter((d) => d.governo === governo.mandato), {width}))}</div>
 
 ## Cada deputado
 

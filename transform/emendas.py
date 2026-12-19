@@ -422,7 +422,7 @@ def main() -> None:
     # 3. Total pago por parlamentar e governo, por tipo de emenda individual.
     con.sql(f"""
         CREATE TABLE emendas_parlamentar AS
-        SELECT p.casa, p.parlamentar_id, gv.presidente AS governo,
+        SELECT p.casa, p.parlamentar_id, gv.mandato AS governo,
                sum(p.valor) AS total_pago,
                sum(p.valor) FILTER (WHERE p.tipo_emenda ILIKE '%Especiais%') AS pago_transferencia_especial,
                sum(p.valor) FILTER (WHERE p.tipo_emenda ILIKE '%Finalidade Definida%') AS pago_finalidade_definida,
@@ -443,7 +443,7 @@ def main() -> None:
             -- Primeiro somamos por favorecido; depois juntamos por município,
             -- guardando os nomes dos três favorecidos que mais receberam ali.
             WITH por_favorecido AS (
-                SELECT p.casa, p.parlamentar_id, gv.presidente AS governo,
+                SELECT p.casa, p.parlamentar_id, gv.mandato AS governo,
                        p.uf_aplicacao AS uf,
                        coalesce(nullif(trim(p.municipio_aplicacao), ''), '(estado, sem município)') AS municipio,
                        p.favorecido,
@@ -481,7 +481,7 @@ def main() -> None:
     localizar_pagamentos(con, "todos_pagamentos", "todos_pagamentos_local")
     con.sql(f"""
         COPY (
-            SELECT p.uf_aplicacao AS uf, gv.presidente AS governo, p.tipo_emenda,
+            SELECT p.uf_aplicacao AS uf, gv.mandato AS governo, p.tipo_emenda,
                    sum(p.valor) AS total_pago
             FROM todos_pagamentos_local p
             JOIN read_csv('{GOVERNOS}') gv
@@ -497,20 +497,25 @@ def main() -> None:
         SELECT parlamentar_id AS deputado_id, mes, sum(valor) AS valor
         FROM pagamentos WHERE casa = 'camara' GROUP BY 1, 2
     """)
+    # Meses em volta da votação: de 3 antes (m3) a 3 depois (p3). Os de -1, 0 e +1
+    # mantêm os nomes antigos; os outros servem ao "estudo de evento" do modelo.
+    deslocamentos = {
+        "pago_m3": -3, "pago_m2": -2, "pago_mes_anterior": -1, "pago_mes": 0,
+        "pago_mes_seguinte": 1, "pago_p2": 2, "pago_p3": 3,
+    }
+    colunas = ",\n".join(f"coalesce(t{i}.valor, 0) AS {nome}" for i, nome in enumerate(deslocamentos))
+    juncoes = "\n".join(
+        f"LEFT JOIN pago_mes t{i} ON t{i}.deputado_id = v.deputado_id "
+        f"AND t{i}.mes = date_trunc('month', v.data) + INTERVAL ({k}) MONTH"
+        for i, k in enumerate(deslocamentos.values())
+    )
     con.sql(f"""
         COPY (
             SELECT v.deputado_id, v.idVotacao, v.data, v.governo, v.partido, v.uf,
                    v.seguiu_governo::INT AS seguiu,
-                   coalesce(ant.valor, 0) AS pago_mes_anterior,
-                   coalesce(cur.valor, 0) AS pago_mes,
-                   coalesce(seg.valor, 0) AS pago_mes_seguinte
+                   {colunas}
             FROM '{PAINEL}/votos_deputados.parquet' v
-            LEFT JOIN pago_mes ant ON ant.deputado_id = v.deputado_id
-                 AND ant.mes = date_trunc('month', v.data) - INTERVAL 1 MONTH
-            LEFT JOIN pago_mes cur ON cur.deputado_id = v.deputado_id
-                 AND cur.mes = date_trunc('month', v.data)
-            LEFT JOIN pago_mes seg ON seg.deputado_id = v.deputado_id
-                 AND seg.mes = date_trunc('month', v.data) + INTERVAL 1 MONTH
+            {juncoes}
             WHERE v.seguiu_governo IS NOT NULL
         ) TO '{PAINEL}/votos_com_emendas.parquet' (FORMAT parquet)
     """)
@@ -528,7 +533,7 @@ def main() -> None:
             FROM '{PAINEL}/governismo.parquet' g
             LEFT JOIN emendas_parlamentar e
               ON e.casa = 'camara' AND e.parlamentar_id = g.deputado_id AND e.governo = g.governo
-            WHERE g.governo = (SELECT presidente FROM read_csv('{GOVERNOS}') WHERE fim IS NULL)
+            WHERE g.governo = (SELECT mandato FROM read_csv('{GOVERNOS}') WHERE current_date BETWEEN inicio::DATE AND coalesce(fim::DATE, DATE '2099-12-31'))
               AND NOT g.amostra_pequena
         )
         SELECT ntile(4) OVER (ORDER BY pct_com_governo) AS quartil_governismo,

@@ -16,7 +16,7 @@ def test_painel(tmp_path, monkeypatch):
     pasta.mkdir(parents=True)
     (tmp_path / "seeds").mkdir()
     (tmp_path / "seeds/governos.csv").write_text(
-        "presidente,nome_curto,partido_na_posse,inicio,fim\nGoverno A,A,AAA,2025-01-01,\n", encoding="utf-8"
+        "mandato,presidente,nome_curto,partido_na_posse,inicio,fim\ngoverno-a,Governo A,A,AAA,2025-01-01,\n", encoding="utf-8"
     )
 
     # Duas votações no plenário (uma de urgência) e uma simbólica, sem votos.

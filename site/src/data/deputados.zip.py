@@ -14,7 +14,7 @@ from _emendas import emendas_de
 
 # Ordem cronológica dos governos, para o mais recente ficar por último.
 ordem = {p: i for i, (p,) in enumerate(duckdb.sql(
-    f"SELECT presidente FROM read_csv('{GOVERNOS}') ORDER BY inicio").fetchall())}
+    f"SELECT mandato FROM read_csv('{GOVERNOS}') ORDER BY inicio").fetchall())}
 
 resumos = duckdb.sql(f"""
     SELECT deputado_id, governo, nome, partido, uf, pct_com_governo, votos_comparaveis,

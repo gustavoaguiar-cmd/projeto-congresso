@@ -52,7 +52,7 @@ SELECT v.idVotacao,
        v.secreta = 'S' AS secreta,
        g.orient_governo,
        -- Qual governo estava no poder na data da votação.
-       gv.presidente AS governo
+       gv.mandato AS governo
 FROM {tabela('votacoes')} v
 LEFT JOIN governo g USING (idVotacao)
 LEFT JOIN read_csv('{GOVERNOS}') gv
@@ -117,7 +117,7 @@ def main() -> None:
     con.sql(f"""
         SELECT partido, count(*) senadores, round(avg(pct_com_governo), 1) AS pct_medio
         FROM senado_governismo
-        WHERE governo = (SELECT presidente FROM read_csv('{GOVERNOS}') WHERE fim IS NULL)
+        WHERE governo = (SELECT mandato FROM read_csv('{GOVERNOS}') WHERE current_date BETWEEN inicio::DATE AND coalesce(fim::DATE, DATE '2099-12-31'))
           AND NOT amostra_pequena
         GROUP BY 1 HAVING count(*) >= 2 ORDER BY 3 DESC
     """).show(max_rows=40)

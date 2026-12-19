@@ -10,7 +10,7 @@ from _base import GOVERNOS, PAINEL
 from _emendas import emendas_de
 
 ordem = {p: i for i, (p,) in enumerate(duckdb.sql(
-    f"SELECT presidente FROM read_csv('{GOVERNOS}') ORDER BY inicio").fetchall())}
+    f"SELECT mandato FROM read_csv('{GOVERNOS}') ORDER BY inicio").fetchall())}
 
 senadores: dict = {}
 for (sid, governo, nome, partido, uf, pct, comparaveis, ausencias, secretos, pequena) in duckdb.sql(f"""

@@ -15,7 +15,7 @@ const resumo = FileAttachment("../data/resumo.json").json();
 
 ```js
 const atual = dep.por_governo.at(-1);
-const rotulo = (presidente) => rotuloGoverno(resumo.governos.find((g) => g.presidente === presidente));
+const rotulo = (mandato) => rotuloGoverno(resumo.governos.find((g) => g.mandato === mandato));
 ```
 
 <p class="muted"><a href="../camara">← Câmara dos Deputados</a></p>

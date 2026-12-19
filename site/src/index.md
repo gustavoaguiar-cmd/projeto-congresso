@@ -12,7 +12,7 @@ const senadoPartidos = FileAttachment("data/senado_partidos.csv").csv({typed: tr
 
 ```js
 const num = (x) => x.toLocaleString("pt-BR");
-const governoAtual = resumo.governos.find((g) => g.fim === null);
+const governoAtual = resumo.governos.find((g) => g.atual) ?? resumo.governos.at(-1);
 ```
 
 <div class="hero">
@@ -61,8 +61,8 @@ const governoAtual = resumo.governos.find((g) => g.fim === null);
 Média dos parlamentares de cada partido no período ${rotuloGoverno(governoAtual)}.
 
 <div class="grid grid-cols-2">
-  <div class="card">${resize((width) => barrasPartidos(camaraPartidos.filter((d) => d.governo === governoAtual.presidente), {width, titulo: "Câmara dos Deputados"}))}</div>
-  <div class="card">${resize((width) => barrasPartidos(senadoPartidos.filter((d) => d.governo === governoAtual.presidente), {width, titulo: "Senado Federal"}))}</div>
+  <div class="card">${resize((width) => barrasPartidos(camaraPartidos.filter((d) => d.governo === governoAtual.mandato), {width, titulo: "Câmara dos Deputados"}))}</div>
+  <div class="card">${resize((width) => barrasPartidos(senadoPartidos.filter((d) => d.governo === governoAtual.mandato), {width, titulo: "Senado Federal"}))}</div>
 </div>
 
 <div class="cartoes">

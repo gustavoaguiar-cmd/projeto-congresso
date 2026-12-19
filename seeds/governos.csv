@@ -1,3 +1,4 @@
-presidente,nome_curto,partido_na_posse,inicio,fim
-Jair Bolsonaro,Bolsonaro,PSL,2019-01-01,2022-12-31
-Luiz Inácio Lula da Silva,Lula,PT,2023-01-01,
+mandato,presidente,nome_curto,partido_na_posse,inicio,fim
+bolsonaro-2019,Jair Bolsonaro,Bolsonaro,PSL,2019-01-01,2022-12-31
+lula-2023,Luiz Inácio Lula da Silva,Lula,PT,2023-01-01,2027-01-04
+lula-2027,Luiz Inácio Lula da Silva,Lula,PT,2027-01-05,

@@ -11,7 +11,7 @@ def test_painel_senado(tmp_path, monkeypatch):
     pasta.mkdir(parents=True)
     (tmp_path / "seeds").mkdir()
     (tmp_path / "seeds/governos.csv").write_text(
-        "presidente,nome_curto,partido_na_posse,inicio,fim\nGoverno A,A,AAA,2023-01-01,\n", encoding="utf-8"
+        "mandato,presidente,nome_curto,partido_na_posse,inicio,fim\ngoverno-a,Governo A,A,AAA,2023-01-01,\n", encoding="utf-8"
     )
 
     def gravar(sql: str, nome: str) -> None:
@@ -41,9 +41,9 @@ def test_painel_senado(tmp_path, monkeypatch):
         FROM 'data/parquet/painel/senado_votos.parquet' ORDER BY 1, 2
     """).fetchall()
     assert rotulos == [
-        (1, "Edu", "ausente ou licenciado", "Governo A"),
-        (1, "Lia", "contrariou", "Governo A"),
-        (1, "Rui", "seguiu", "Governo A"),   # "Sim" bate com "SIM" (maiúsculas ignoradas)
-        (2, "Rui", "voto secreto", "Governo A"),
-        (3, "Rui", "governo liberou", "Governo A"),
+        (1, "Edu", "ausente ou licenciado", "governo-a"),
+        (1, "Lia", "contrariou", "governo-a"),
+        (1, "Rui", "seguiu", "governo-a"),   # "Sim" bate com "SIM" (maiúsculas ignoradas)
+        (2, "Rui", "voto secreto", "governo-a"),
+        (3, "Rui", "governo liberou", "governo-a"),
     ]

@@ -118,7 +118,7 @@ SELECT v.id AS idVotacao,
        vl.lider_id,
        t.temas,
        -- Qual governo estava no poder na data da votação.
-       gv.presidente AS governo
+       gv.mandato AS governo
 FROM {tabela('votacoes')} v
 JOIN nominais n ON n.idVotacao = v.id
 LEFT JOIN projetos p ON p.idVotacao = v.id
@@ -267,7 +267,7 @@ def main() -> None:
     con.sql(f"""
         SELECT partido, count(*) deputados, round(avg(pct_com_governo), 1) AS pct_medio
         FROM governismo
-        WHERE governo = (SELECT presidente FROM read_csv('{GOVERNOS}') WHERE fim IS NULL)
+        WHERE governo = (SELECT mandato FROM read_csv('{GOVERNOS}') WHERE current_date BETWEEN inicio::DATE AND coalesce(fim::DATE, DATE '2099-12-31'))
           AND votos_comparaveis >= {MINIMO_VOTOS}
         GROUP BY 1 HAVING count(*) >= 3 ORDER BY 3 DESC
     """).show(max_rows=40)
@@ -278,7 +278,7 @@ def main() -> None:
                     ELSE mandatos_desde_1983::VARCHAR END AS mandatos,
                count(*) deputados, round(avg(pct_com_governo), 1) AS pct_medio
         FROM governismo
-        WHERE governo = (SELECT presidente FROM read_csv('{GOVERNOS}') WHERE fim IS NULL)
+        WHERE governo = (SELECT mandato FROM read_csv('{GOVERNOS}') WHERE current_date BETWEEN inicio::DATE AND coalesce(fim::DATE, DATE '2099-12-31'))
           AND votos_comparaveis >= {MINIMO_VOTOS}
         GROUP BY 1 ORDER BY 1
     """).show()

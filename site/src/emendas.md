@@ -27,7 +27,7 @@ const governo = view(Inputs.radio(governos, {label: "Período", format: rotuloGo
 <details class="glossario">
 <summary>Os tipos de emenda, em uma frase cada</summary>
 
-- **Individual**: cada deputado e senador tem a mesma cota por ano, e o governo é obrigado a pagar (emenda impositiva). Pode ir com finalidade definida (para uma obra ou serviço) ou como **transferência especial**, a chamada "emenda Pix", que cai direto no caixa do município ou do estado.
+- **Individual**: dentro de cada Casa, todos têm a mesma cota por ano, e o governo é obrigado a pagar (emenda impositiva). Desde 2023 a cota de um senador é maior que a de um deputado: 0,45% da receita corrente líquida vai para os 81 senadores e 1,55% para os 513 deputados. Pode ir com finalidade definida (para uma obra ou serviço) ou como **transferência especial**, a chamada "emenda Pix", que cai direto no caixa do município ou do estado.
 - **Bancada estadual**: indicada em conjunto pelos parlamentares de um estado.
 - **Comissão**: indicada por uma comissão da Câmara ou do Senado.
 - **Relator**: indicada pelo relator do Orçamento. Foi usada até 2022, quando o STF a declarou inconstitucional.
@@ -39,26 +39,31 @@ Nesta página, o cruzamento com os votos usa só as **individuais**, porque são
 ## A pergunta principal
 
 ```js
-const res = modelo.find((m) => m.governo === governo.presidente);
+const res = modelo.find((m) => m.governo === governo.mandato);
 const coef = (nome, variavel) => res?.modelos?.[nome]?.find((c) => c.variavel === variavel);
-const mi = {antes: coef("milhoes", "mi_mes_anterior"), controle: coef("milhoes", "mi_mes_seguinte")};
-const sn = {antes: coef("recebeu", "recebeu_mes_anterior"), controle: coef("recebeu", "recebeu_mes_seguinte")};
+const mi = {antes: coef("milhoes", "mi_mes_anterior"), mes: coef("milhoes", "mi_no_mes"), controle: coef("milhoes", "mi_mes_seguinte")};
+const sn = {antes: coef("recebeu", "recebeu_mes_anterior"), mes: coef("recebeu", "recebeu_no_mes"), controle: coef("recebeu", "recebeu_mes_seguinte")};
 const num1 = (x, casas = 1) => x.toLocaleString("pt-BR", {maximumFractionDigits: casas});
 const pp = (x, casas = 1) => `${x > 0 ? "+" : ""}${num1(x, casas)}`;
 // "Claro" = o intervalo de confiança de 95% não inclui o zero.
 const claro = (c) => c && (c.ic95_pp[0] > 0 || c.ic95_pp[1] < 0);
-// Frase principal em linguagem simples, a partir da medida por valor pago (sempre como associação).
+const robustez = res?.robustez ?? [];
+const robustosPos = robustez.filter((r) => claro(r.mes_anterior) && r.mes_anterior.efeito_pp > 0).length;
+const controleFalhou = claro(mi.controle) || claro(sn.controle);
+const tipico = res?.pagamento_tipico ?? {};
+// Frase principal, sempre como associação e com as ressalvas que os próprios testes impõem.
 const leitura = !mi.antes ? null
-  : !claro(mi.antes) ? "Não encontramos associação clara: o valor de emenda pago no mês anterior não muda, de forma consistente, a frequência com que o mesmo deputado vota com o governo."
-  : claro(mi.controle) ? "Há um padrão ligado aos pagamentos, mas o teste de controle (pagamento do mês seguinte) também aparece. Outra coisa pode explicar o padrão, não necessariamente o dinheiro."
-  : mi.antes.efeito_pp > 0
-    ? `Quanto mais emenda o deputado recebeu no mês anterior, mais ele votou com o governo, comparado com ele mesmo nos outros meses: cerca de ${pp(mi.antes.efeito_pp, 2)} ponto percentual a cada R$ 1 milhão (R$ 10 milhões ≈ ${pp(10 * mi.antes.efeito_pp)} pontos). O teste de controle não mostra o mesmo padrão.`
-    : `Quanto mais emenda o deputado recebeu no mês anterior, menos ele votou com o governo, comparado com ele mesmo nos outros meses: cerca de ${pp(mi.antes.efeito_pp, 2)} ponto percentual a cada R$ 1 milhão.`;
-const leituraSimNao = !sn.antes ? null
-  : (claro(sn.antes)
-      ? `Olhando só se recebeu algum valor no mês anterior (sim ou não), a diferença é de ${pp(sn.antes.efeito_pp)} pontos.`
-      : "Olhando só se recebeu algum valor no mês anterior (sim ou não), sem considerar quanto, não há diferença clara.")
-    + (claro(sn.controle) ? " Nessa medida o teste de controle deu diferente de zero, o que pede cautela na leitura." : "");
+  : !claro(mi.antes)
+    ? "Não encontramos associação clara entre o valor de emenda pago no mês anterior e a frequência com que o mesmo deputado vota com o governo."
+  : mi.antes.efeito_pp < 0
+    ? "Os meses depois de pagamentos maiores aparecem ligados a um pouco menos de votos com o governo, mas o efeito é pequeno."
+  : controleFalhou
+    ? `Há um padrão pequeno: depois de meses com pagamento maior, o deputado votou um pouco mais com o governo (${pp(mi.antes.efeito_pp, 2)} ponto percentual a cada R$ 1 milhão). Mas um dos testes de controle também deu diferente de zero, o que indica que parte do padrão pode ter outra explicação.`
+    : `Há um padrão pequeno: depois de meses com pagamento maior, o deputado votou um pouco mais com o governo (${pp(mi.antes.efeito_pp, 2)} ponto percentual a cada R$ 1 milhão), e os testes de controle não mostram o mesmo padrão.`;
+const leituraTamanho = !mi.antes || !claro(mi.antes) || !tipico.mediana_mi ? null
+  : `Para ter uma ideia do tamanho: num mês em que recebe algo, o deputado recebe tipicamente R$ ${num1(tipico.mediana_mi)} milhão(ões) (mediana; em 10% dos meses, mais de R$ ${num1(tipico.p90_mi)} milhões). Isso corresponde a cerca de ${pp(mi.antes.efeito_pp * tipico.mediana_mi)} ponto percentual num mês típico, sobre uma base de ${num1(res.pct_seguiu)}% de votos com o governo.`;
+const leituraRobustez = !robustez.length ? null
+  : `O resultado do mês anterior continua positivo e claro em ${robustosPos} de ${robustez.length} versões alternativas do modelo (veja a tabela abaixo).`;
 const cartao = (rotulo, c, casas = 1) => html`<div class="numero"><div class="rotulo">${rotulo}</div>
   <div class="valor">${pp(c.efeito_pp, casas)} p.p.</div>
   <div class="nota">margem de ${pp(c.ic95_pp[0], casas)} a ${pp(c.ic95_pp[1], casas)}${claro(c) ? "" : " · inclui o zero"}</div></div>`;
@@ -69,10 +74,11 @@ display(!res
   ? html`<div class="vazio">O modelo ainda não rodou para este período.</div>`
   : html`<div class="resultado">
       <p class="frase">${leitura}</p>
-      <p>${leituraSimNao}</p>
+      ${leituraTamanho ? html`<p>${leituraTamanho}</p>` : ""}
+      ${leituraRobustez ? html`<p>${leituraRobustez}</p>` : ""}
       <div class="numeros">
         ${cartao("A cada R$ 1 milhão a mais pago no mês anterior à votação", mi.antes, 2)}
-        ${cartao("Teste de controle: R$ 1 milhão pago no mês seguinte (deveria dar perto de zero)", mi.controle, 2)}
+        ${cartao("Teste de controle: R$ 1 milhão pago no mês seguinte", mi.controle, 2)}
         ${cartao("Recebeu algum valor no mês anterior (sim ou não)", sn.antes)}
         ${cartao("Teste de controle da medida sim ou não", sn.controle)}
       </div>
@@ -80,9 +86,53 @@ display(!res
     </div>`);
 ```
 
+<details class="glossario">
+<summary>Todos os números do modelo e os testes de robustez</summary>
+
+```js
+const linhaCoef = (c) => html`<tr><td>${c.descricao}</td><td class="num">${pp(c.efeito_pp, 2)}</td>
+  <td class="num">${pp(c.ic95_pp[0], 2)} a ${pp(c.ic95_pp[1], 2)}</td><td class="num">${c.p_valor.toLocaleString("pt-BR")}</td></tr>`;
+display(!res ? "" : html`
+  <p><b>Modelo principal</b> (efeito fixo de deputado e de votação; erro agrupado por deputado):</p>
+  <div class="tabela-rolagem"><table class="tabela tabela-fixa">
+    <thead><tr><th>Medida</th><th>Efeito (p.p.)</th><th>Intervalo de 95%</th><th>p</th></tr></thead>
+    <tbody>${[...res.modelos.milhoes, ...res.modelos.recebeu].map(linhaCoef)}</tbody>
+  </table></div>
+  <p><b>Versões alternativas</b> (medida em R$ milhões; cada linha muda uma escolha do modelo):</p>
+  <div class="tabela-rolagem"><table class="tabela tabela-fixa">
+    <thead><tr><th>Versão</th><th>Mês anterior (p.p.)</th><th>Controle: mês seguinte (p.p.)</th></tr></thead>
+    <tbody>${robustez.map((r) => html`<tr><td>${r.descricao}</td>
+      <td class="num">${pp(r.mes_anterior.efeito_pp, 2)} (${pp(r.mes_anterior.ic95_pp[0], 2)} a ${pp(r.mes_anterior.ic95_pp[1], 2)})</td>
+      <td class="num">${pp(r.controle.efeito_pp, 2)} (${pp(r.controle.ic95_pp[0], 2)} a ${pp(r.controle.ic95_pp[1], 2)})</td></tr>`)}</tbody>
+  </table></div>
+  <p class="muted">Na versão em escala logarítmica e na versão com valores limitados, o efeito não é "por R$ 1 milhão"; compare só o sinal e se o intervalo inclui o zero.</p>`);
+```
+
+</details>
+
+### Antes e depois do pagamento
+
+Cada ponto é a ligação entre o pagamento feito num mês e o voto: à esquerda, pagamentos de 1 a 3 meses <i>antes</i> da votação; à direita, de 1 a 3 meses <i>depois</i>. Se o dinheiro estivesse ligado ao voto seguinte, os pontos da esquerda ficariam acima de zero e os da direita, perto de zero.
+
+```js
+const evento = res?.evento ?? [];
+```
+
+<div class="card">${!evento.length ? html`<div class="vazio">Sem dados.</div>` : resize((width) => Plot.plot({
+  width, height: 280, marginLeft: 60,
+  x: {label: "Mês do pagamento em relação à votação (negativo = antes) →", ticks: [-3, -2, -1, 0, 1, 2, 3]},
+  y: {label: "↑ Efeito por R$ 1 milhão (p.p.)", grid: true},
+  marks: [
+    Plot.ruleY([0], {stroke: "#94a3b8"}),
+    Plot.ruleX(evento, {x: "mes", y1: (d) => d.ic95_pp[0], y2: (d) => d.ic95_pp[1], stroke: "#0f766e", strokeWidth: 2}),
+    Plot.dot(evento, {x: "mes", y: "efeito_pp", r: 5, fill: "#0f766e", tip: true,
+      title: (d) => `Pagamento no mês ${d.mes > 0 ? "+" : ""}${d.mes}: ${pp(d.efeito_pp, 2)} p.p. (de ${pp(d.ic95_pp[0], 2)} a ${pp(d.ic95_pp[1], 2)})`})
+  ]
+}))}</div>
+
 <div class="explica">
-<p><b>Como a conta é feita.</b> Cada deputado é comparado com ele mesmo: quem é da base vota mais com o governo em qualquer mês, e isso não pode ser confundido com o efeito do dinheiro. Cada votação também é comparada só com ela mesma, para que votações que quase todos aprovam não pesem. O teste de controle pergunta se o pagamento do mês <i>seguinte</i> "explica" o voto de hoje; como o futuro não muda o passado, ali o resultado deveria ser perto de zero.</p>
-<p><b>O que o resultado não diz.</b> É uma associação estatística, não prova de troca de voto nem de conduta de nenhuma pessoa. As emendas individuais são obrigatórias, mas o governo escolhe quando pagar, e é esse momento que o modelo observa.</p>
+<p><b>Como a conta é feita.</b> Cada deputado é comparado com ele mesmo: quem é da base vota mais com o governo em qualquer mês, e isso não pode ser confundido com o efeito do dinheiro. Cada votação também é comparada só com ela mesma, o que tira tudo o que é comum a um mês, como o fim do ano ou o período eleitoral. O teste de controle usa o pagamento do mês <i>seguinte</i>: se ele também aparece ligado ao voto, o padrão pode ter outra explicação, como tendências próprias de cada deputado ou partido, ou o governo pagar depois das votações. Por isso um controle diferente de zero não prova que o padrão é falso, e um controle perto de zero também não prova que ele é verdadeiro: ele serve de alerta.</p>
+<p><b>O que o resultado não diz.</b> É uma associação estatística, não prova de troca de voto nem de conduta de nenhuma pessoa. As emendas individuais são obrigatórias; o governo tem influência sobre quando pagar, mas o momento também depende de regras do orçamento, do tipo de emenda e de quem recebe.</p>
 </div>
 
 ## Quem recebeu quanto
@@ -92,10 +142,10 @@ const casa = view(Inputs.radio(new Map([["Câmara", "camara"], ["Senado", "senad
 ```
 
 ```js
-const daCasa = parlamentares.filter((d) => d.governo === governo.presidente && d.casa === casa);
+const daCasa = parlamentares.filter((d) => d.governo === governo.mandato && d.casa === casa);
 ```
 
-Cada ponto é um ${casa === "camara" ? "deputado" : "senador"}: à direita, quem votou mais com o governo; no alto, quem teve mais emendas individuais pagas no período. Como a cota individual é igual para todos, a maior parte da diferença vem de quanto tempo a pessoa ficou no mandato e de quanto o governo pagou de cada cota.
+Cada ponto é um ${casa === "camara" ? "deputado" : "senador"}: à direita, quem votou mais com o governo; no alto, quem teve mais emendas individuais pagas no período. Como a cota individual é igual para todos dentro da mesma Casa, a maior parte da diferença vem de quanto tempo a pessoa ficou no mandato e de quanto o governo pagou de cada cota.
 
 <div class="card">${resize((width) => Plot.plot({
   width, height: 360, marginLeft: 60,
@@ -151,7 +201,7 @@ const medida = view(Inputs.radio(["Por habitante", "Valor total"], {label: "Most
 ```js
 const temPop = estados.some((d) => d.populacao);
 const porHab = medida === "Por habitante" && temPop;
-const ufs = estados.filter((d) => d.governo === governo.presidente)
+const ufs = estados.filter((d) => d.governo === governo.mandato)
   .map((d) => ({...d, valor: porHab ? d.reais_por_habitante : d.pago_mi}));
 const ordemUf = d3.groupSort(ufs, (v) => -d3.sum(v, (d) => d.valor), (d) => d.uf);
 const anoPop = estados.find((d) => d.ano_populacao)?.ano_populacao;

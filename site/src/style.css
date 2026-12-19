@@ -164,3 +164,13 @@ a.cartao:hover { border-color: var(--primaria); }
 .faixa-projeto .faixa-apoio h3 { margin: 0; }
 .faixa-projeto .faixa-apoio p { margin: 0 0 0.3rem; color: var(--tinta-suave); }
 @media (max-width: 760px) { .faixa-projeto { grid-template-columns: 1fr; } }
+
+/* Tabelas de números do modelo: não viram cartões no celular */
+@media (max-width: 640px) {
+  table.tabela.tabela-fixa { display: table; }
+  table.tabela.tabela-fixa thead { display: table-header-group; }
+  table.tabela.tabela-fixa tbody { display: table-row-group; }
+  table.tabela.tabela-fixa tr { display: table-row; border: 0; padding: 0; margin: 0; }
+  table.tabela.tabela-fixa td { display: table-cell; padding: 0.4rem; font-size: 0.82rem; }
+  .tabela-rolagem:has(.tabela-fixa) { overflow-x: auto; }
+}
