@@ -40,7 +40,7 @@ Os resultados são **associações estatísticas**. Votar com o governo não ind
 - [Dados Abertos do Senado Federal](https://www12.senado.leg.br/dados-abertos)
 - Dados derivados: [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/deed.pt_BR). Código: MIT.
 
-Encontrou um erro? Escreva para ceticonv@gmail.com. Pedidos de correção seguem o mesmo canal para todos.
+Encontrou um erro? Escreva para contato@projetocongresso.com.br. Pedidos de correção seguem o mesmo canal para todos.
 
 ## Por que aparecem mais de 513 deputados (e mais de 81 senadores)
 

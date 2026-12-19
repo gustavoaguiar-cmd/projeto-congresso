@@ -7,7 +7,7 @@ const ids = existsSync("ids.json") ? JSON.parse(readFileSync("ids.json", "utf-8"
 // Menu do topo. Os links são relativos à página atual, para funcionar tanto no
 // endereço do GitHub (/projeto-congresso/...) quanto no domínio próprio.
 // Endereço de contato (um lugar só, para trocar fácil).
-const CONTATO = "ceticonv@gmail.com";
+const CONTATO = "contato@projetocongresso.com.br";
 
 // Caminho relativo até a raiz do site, a partir da página atual.
 function raizDe(path) {

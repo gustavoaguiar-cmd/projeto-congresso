@@ -44,6 +44,6 @@ O projeto é mantido por uma pessoa, no tempo livre, e se sustenta com ajuda vol
 
 ## Contato
 
-<p>Dúvidas, sugestões, correções ou parcerias de pesquisa: <a href="mailto:ceticonv@gmail.com">ceticonv@gmail.com</a>.</p>
+<p>Dúvidas, sugestões, correções ou parcerias de pesquisa: <a href="mailto:contato@projetocongresso.com.br">contato@projetocongresso.com.br</a>.</p>
 
 <p class="muted">Projeto independente, sem vínculo com partidos, governos ou com o Congresso Nacional. Feito por Gustavo.</p>

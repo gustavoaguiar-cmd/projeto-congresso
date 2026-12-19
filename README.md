@@ -78,4 +78,4 @@ Política de doações e prestação de contas: em breve.
 
 ## Contato
 
-Gustavo · ceticonv@gmail.com
+Gustavo · contato@projetocongresso.com.br · https://projetocongresso.com.br
