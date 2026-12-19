@@ -88,14 +88,30 @@ SELECT vp.idVotacao,
        vt.deputado_idLegislatura AS legislatura,
        vt.voto,
        vp.orient_governo,
-       -- Só comparamos quando os dois lados são Sim ou Não. Nos outros casos
-       -- (abstenção, obstrução, governo liberou ou não orientou) fica NULL.
+       -- Classificação de cada voto em relação ao governo. Nada fica sem rótulo:
+       -- assim fica claro POR QUE um voto não entra na conta do governismo.
        CASE
-           WHEN vt.voto IN ('Sim', 'Não') AND vp.orient_governo IN ('Sim', 'Não')
-           THEN vt.voto = vp.orient_governo
-       END AS seguiu_governo
+           WHEN vt.voto IS NULL                        THEN 'sem registro'
+           WHEN vt.voto = 'Artigo 17'                  THEN 'presidiu a sessão'
+           WHEN vp.orient_governo IS NULL              THEN 'governo não orientou'
+           WHEN vp.orient_governo = 'Liberado'         THEN 'governo liberou'
+           WHEN vt.voto = 'Abstenção'                  THEN 'absteve-se'
+           WHEN vt.voto = vp.orient_governo            THEN 'seguiu'
+           -- Obstruir é uma forma mais forte de votar Não.
+           WHEN vt.voto = 'Obstrução' AND vp.orient_governo = 'Não' THEN 'seguiu'
+           WHEN vt.voto = 'Não' AND vp.orient_governo = 'Obstrução' THEN 'seguiu'
+           ELSE 'contrariou'
+       END AS alinhamento
 FROM {tabela('votacoesVotos')} vt
 JOIN votacoes_plenario vp ON vp.idVotacao = vt.idVotacao
+"""
+
+# 2b. A coluna seguiu_governo (verdadeiro/falso) é derivada do rótulo acima:
+#     só "seguiu" e "contrariou" contam; o resto fica NULL e é contado à parte.
+SQL_SEGUIU = """
+ALTER TABLE votos_deputados ADD COLUMN seguiu_governo BOOLEAN;
+UPDATE votos_deputados SET seguiu_governo = CASE alinhamento
+    WHEN 'seguiu' THEN true WHEN 'contrariou' THEN false END;
 """
 
 # 3. Resumo por deputado e legislatura, com o número de mandatos desde 1983.
@@ -105,6 +121,14 @@ WITH mandatos AS (
     SELECT id AS deputado_id, count(DISTINCT idLegislatura) AS mandatos_desde_1983
     FROM read_parquet('{ORIGEM}/deputados_legislaturas.parquet')
     GROUP BY id
+),
+periodo AS (
+    -- Para cada deputado: quantas votações nominais houve enquanto ele votava.
+    SELECT d.deputado_id, d.legislatura,
+           (SELECT count(*) FROM votacoes_plenario vp
+             WHERE vp.data BETWEEN d.inicio AND d.fim) AS votacoes_no_periodo
+    FROM (SELECT deputado_id, legislatura, min(data) inicio, max(data) fim
+          FROM votos_deputados GROUP BY 1, 2) d
 )
 SELECT v.deputado_id,
        any_value(v.nome)                         AS nome,
@@ -115,9 +139,20 @@ SELECT v.deputado_id,
        count(*)                                  AS votos_registrados,
        count(v.seguiu_governo)                   AS votos_comparaveis,
        round(100 * avg(v.seguiu_governo::INT), 1) AS pct_com_governo,
+       -- Contagem de cada situação que NÃO entra no percentual.
+       count(*) FILTER (WHERE alinhamento = 'absteve-se')           AS abstencoes,
+       count(*) FILTER (WHERE alinhamento = 'governo não orientou') AS sem_orientacao,
+       count(*) FILTER (WHERE alinhamento = 'governo liberou')      AS liberadas,
+       count(*) FILTER (WHERE alinhamento = 'presidiu a sessão')    AS presidiu,
+       -- Presença aproximada: votos registrados ÷ votações nominais ocorridas
+       -- entre o primeiro e o último voto dele na legislatura.
+       round(100 * count(*) / any_value(p.votacoes_no_periodo), 1) AS pct_presenca,
+       -- Aviso de amostra pequena: percentual instável, não deve entrar em ranking.
+       count(v.seguiu_governo) < {MINIMO_VOTOS}  AS amostra_pequena,
        m.mandatos_desde_1983
 FROM votos_deputados v
 LEFT JOIN mandatos m USING (deputado_id)
+LEFT JOIN periodo p USING (deputado_id, legislatura)
 GROUP BY v.deputado_id, v.legislatura, m.mandatos_desde_1983
 """
 
@@ -128,6 +163,8 @@ def main() -> None:
 
     for nome, sql in [("votacoes_plenario", SQL_VOTACOES), ("votos_deputados", SQL_VOTOS), ("governismo", SQL_GOVERNISMO)]:
         con.sql(sql)
+        if nome == "votos_deputados":
+            con.sql(SQL_SEGUIU)
         con.sql(f"COPY {nome} TO '{DESTINO / nome}.parquet' (FORMAT parquet)")
         linhas = con.sql(f"SELECT count(*) FROM {nome}").fetchall()[0][0]
         print(f"{nome}: {linhas:,} linhas".replace(",", "."))
@@ -138,6 +175,9 @@ def main() -> None:
                count(orient_governo) AS com_orientacao_do_governo
         FROM votacoes_plenario GROUP BY 1 ORDER BY 2 DESC
     """).show()
+
+    print("\n=== Como os votos se distribuem em relação ao governo ===")
+    con.sql("SELECT alinhamento, count(*) votos FROM votos_deputados GROUP BY 1 ORDER BY 2 DESC").show()
 
     print("\n=== Governismo por partido (legislatura 57) ===")
     con.sql(f"""

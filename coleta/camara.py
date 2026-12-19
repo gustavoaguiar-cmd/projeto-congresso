@@ -13,6 +13,7 @@ Como rodar:
 """
 
 import argparse
+import datetime
 import json
 import sys
 from pathlib import Path
@@ -67,7 +68,19 @@ def data_mais_recente(parquet: Path) -> str:
     return str(duckdb.sql(f"SELECT max(data) FROM '{parquet}'").fetchall()[0][0])
 
 
-def coletar_votacoes(anos: list[int]) -> list[str]:
+def ano_fechado(ano: int, hoje: datetime.date | None = None) -> bool:
+    """Um ano está "fechado" quando já passou e não estamos em janeiro do ano seguinte.
+
+    Arquivos de anos fechados não mudam mais (salvo correções raras), então
+    não precisamos baixá-los de novo a cada execução.
+    """
+    hoje = hoje or datetime.date.today()
+    if ano < hoje.year - 1:
+        return True
+    return ano == hoje.year - 1 and hoje.month > 1
+
+
+def coletar_votacoes(anos: list[int], forcar: bool = False) -> list[str]:
     """Baixa e converte os temas de cada ano. Devolve a lista do que falhou."""
     PASTA_CSV.mkdir(parents=True, exist_ok=True)
     PASTA_PARQUET.mkdir(parents=True, exist_ok=True)
@@ -79,11 +92,20 @@ def coletar_votacoes(anos: list[int]) -> list[str]:
                 nome = f"{tema}-{ano}"
                 csv = PASTA_CSV / f"{nome}.csv"
                 parquet = PASTA_PARQUET / f"{nome}.parquet"
-                # Um arquivo com problema não derruba os outros: anotamos e seguimos.
+                # Ano fechado e já baixado antes (veio do cache): reaproveita.
+                if csv.exists() and ano_fechado(ano) and not forcar:
+                    print(f"{nome}: já baixado (ano fechado), reaproveitando")
+                else:
+                    # Um arquivo com problema não derruba os outros: anotamos e seguimos.
+                    try:
+                        baixar(cliente, montar_url(tema, ano), csv)
+                    except httpx.HTTPError as erro:
+                        print(f"{nome}: FALHOU. {type(erro).__name__}: {erro}")
+                        falhas.append(nome)
+                        continue
                 try:
-                    baixar(cliente, montar_url(tema, ano), csv)
                     linhas, colunas = converter_para_parquet(csv, parquet)
-                except (httpx.HTTPError, duckdb.Error) as erro:
+                except duckdb.Error as erro:
                     print(f"{nome}: FALHOU. {type(erro).__name__}: {erro}")
                     falhas.append(nome)
                     continue  # pula para o próximo arquivo
@@ -170,6 +192,7 @@ def main() -> None:
 
     p_vot = sub.add_parser("votacoes", help="arquivos anuais de votações")
     p_vot.add_argument("--anos", type=int, nargs="+", required=True)
+    p_vot.add_argument("--forcar", action="store_true", help="baixa de novo mesmo os anos fechados")
 
     p_dep = sub.add_parser("deputados", help="deputados por legislatura (API)")
     p_dep.add_argument("--desde", type=int, default=47, help="1ª legislatura (47 = 1983)")
@@ -180,7 +203,7 @@ def main() -> None:
 
     args = parser.parse_args()
     if args.comando == "votacoes":
-        falhas = coletar_votacoes(args.anos)
+        falhas = coletar_votacoes(args.anos, args.forcar)
     elif args.comando == "deputados":
         falhas = coletar_deputados(args.desde, args.ate)
     else:

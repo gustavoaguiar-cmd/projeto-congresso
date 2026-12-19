@@ -31,3 +31,16 @@ def test_proxima_pagina():
     assert proxima_pagina(com_next) == "b"
     # Na última página não há "next": devolve None e o while para.
     assert proxima_pagina({"links": [{"rel": "self", "href": "a"}]}) is None
+
+
+def test_ano_fechado():
+    import datetime
+
+    from coleta.camara import ano_fechado
+
+    dezembro_2026 = datetime.date(2026, 12, 18)
+    janeiro_2027 = datetime.date(2027, 1, 10)
+    assert ano_fechado(2024, dezembro_2026)        # dois anos atrás: fechado
+    assert ano_fechado(2025, dezembro_2026)        # ano passado, fora de janeiro: fechado
+    assert not ano_fechado(2026, dezembro_2026)    # ano atual: aberto
+    assert not ano_fechado(2026, janeiro_2027)     # em janeiro, o ano anterior ainda recebe correções

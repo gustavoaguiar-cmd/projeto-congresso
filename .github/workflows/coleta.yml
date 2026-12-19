@@ -19,6 +19,15 @@ jobs:
       - uses: astral-sh/setup-uv@v6
       - run: uv sync
 
+      # Cache: guarda os CSV baixados entre uma execução e outra. Anos fechados
+      # vêm daqui e não são baixados de novo da Câmara. A chave muda a cada
+      # execução (run_id) para salvar o cache atualizado no fim.
+      - uses: actions/cache@v4
+        with:
+          path: data/raw
+          key: dados-brutos-${{ github.run_id }}
+          restore-keys: dados-brutos-
+
       # O texto digitado no botão chega aqui em inputs.anos.
       - run: uv run python -m coleta.camara votacoes --anos ${{ inputs.anos }}
       - run: uv run python -m coleta.camara deputados

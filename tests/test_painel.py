@@ -20,7 +20,9 @@ def test_painel(tmp_path, monkeypatch):
         SELECT * FROM (VALUES
             ('V1', DATE '2025-03-10', 'Aprovado o Requerimento de urgência', 1, 2, 1, 'PLEN'),
             ('V2', DATE '2025-03-11', 'Aprovada a Proposição', 1, 1, 2, 'PLEN'),
-            ('V3', DATE '2025-03-12', 'Aprovado (simbólica)', 1, 0, 0, 'PLEN')
+            ('V3', DATE '2025-03-12', 'Aprovado (simbólica)', 1, 0, 0, 'PLEN'),
+            ('V4', DATE '2025-03-13', 'Aprovada a Proposição', 1, 1, 0, 'PLEN'),
+            ('V5', DATE '2025-03-14', 'Aprovada a Proposição', 1, 0, 0, 'PLEN')
         ) t(id, data, descricao, aprovacao, votosSim, votosNao, siglaOrgao)
     """, f"{pasta}/votacoes-2025.parquet")
 
@@ -30,12 +32,17 @@ def test_painel(tmp_path, monkeypatch):
             ('V1', 'Sim', 1, 'Ana', 'AAA', 'SP', 57),
             ('V1', 'Não', 2, 'Bia', 'BBB', 'RJ', 57),
             ('V2', 'Não', 1, 'Ana', 'AAA', 'SP', 57),
-            ('V2', 'Sim', 2, 'Bia', 'BBB', 'RJ', 57)
+            ('V2', 'Sim', 2, 'Bia', 'BBB', 'RJ', 57),
+            ('V4', 'Sim', 1, 'Ana', 'AAA', 'SP', 57),
+            ('V4', 'Abstenção', 2, 'Bia', 'BBB', 'RJ', 57),
+            ('V5', 'Abstenção', 1, 'Ana', 'AAA', 'SP', 57),
+            ('V5', 'Obstrução', 2, 'Bia', 'BBB', 'RJ', 57)
         ) t(idVotacao, voto, deputado_id, deputado_nome, deputado_siglaPartido, deputado_siglaUf, deputado_idLegislatura)
     """, f"{pasta}/votacoesVotos-2025.parquet")
 
     criar_parquet("""
-        SELECT * FROM (VALUES ('V1', 'Governo', 'Sim'), ('V2', 'Governo', 'Não'), ('V2', 'PT', 'Sim'))
+        SELECT * FROM (VALUES ('V1', 'Governo', 'Sim'), ('V2', 'Governo', 'Não'), ('V2', 'PT', 'Sim'),
+                              ('V4', 'Governo', 'Liberado'), ('V5', 'Governo', 'Sim'))
         t(idVotacao, siglaBancada, orientacao)
     """, f"{pasta}/votacoesOrientacoes-2025.parquet")
 
@@ -55,11 +62,24 @@ def test_painel(tmp_path, monkeypatch):
     saida = tmp_path / "data/parquet/painel"
     votacoes = duckdb.sql(f"SELECT idVotacao, tipo_votacao FROM '{saida}/votacoes_plenario.parquet' ORDER BY 1").fetchall()
     # A simbólica (V3) fica de fora; a V1 é classificada como urgência.
-    assert votacoes == [("V1", "urgência"), ("V2", "mérito")]
+    assert votacoes == [("V1", "urgência"), ("V2", "mérito"), ("V4", "mérito"), ("V5", "mérito")]
+
+    rotulos = duckdb.sql(f"""
+        SELECT idVotacao, nome, alinhamento FROM '{saida}/votos_deputados.parquet'
+        WHERE idVotacao IN ('V4', 'V5') ORDER BY 1, 2
+    """).fetchall()
+    # Liberado não conta; abstenção não conta; obstrução contra orientação Sim = contrariou.
+    assert rotulos == [
+        ("V4", "Ana", "governo liberou"),
+        ("V4", "Bia", "governo liberou"),
+        ("V5", "Ana", "absteve-se"),
+        ("V5", "Bia", "contrariou"),
+    ]
 
     governismo = duckdb.sql(f"""
         SELECT nome, pct_com_governo, mandatos_desde_1983
         FROM '{saida}/governismo.parquet' ORDER BY nome
     """).fetchall()
-    # Ana seguiu o governo nas 2 (100%); Bia em nenhuma (0%). Bia repetida conta 1 mandato.
+    # Ana: seguiu 2 de 2 comparáveis (100%). Bia: contrariou 3 de 3 (0%).
+    # Bia aparece duas vezes na legislatura 57 da lista, mas conta 1 mandato.
     assert governismo == [("Ana", 100.0, 3), ("Bia", 0.0, 1)]
