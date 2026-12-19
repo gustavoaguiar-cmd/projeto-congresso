@@ -29,9 +29,10 @@ const governoAtual = resumo.governos.find((g) => g.fim === null);
 Média dos parlamentares de cada partido no governo atual (${governoAtual.presidente}). Só entram votos em que o governo orientou Sim ou Não e parlamentares com votos suficientes.
 
 ```js
-function barras(dados, titulo) {
+function barras(dados, titulo, width) {
   return Plot.plot({
     title: titulo,
+    width,
     marginLeft: 110,
     height: dados.length * 22 + 40,
     x: {domain: [0, 100], label: "% de votos iguais à orientação do governo", grid: true},
@@ -46,8 +47,8 @@ function barras(dados, titulo) {
 ```
 
 <div class="grid grid-cols-2">
-  <div class="card">${barras(camaraPartidos.filter((d) => d.legislatura === 57), "Câmara dos Deputados · legislatura 57")}</div>
-  <div class="card">${barras(senadoPartidos.filter((d) => d.governo === governoAtual.presidente), "Senado Federal")}</div>
+  <div class="card">${resize((width) => barras(camaraPartidos.filter((d) => d.legislatura === 57), "Câmara dos Deputados · legislatura 57", width))}</div>
+  <div class="card">${resize((width) => barras(senadoPartidos.filter((d) => d.governo === governoAtual.presidente), "Senado Federal", width))}</div>
 </div>
 
 <p class="muted">Dados atualizados em ${resumo.gerado_em}. Fontes: dados abertos da Câmara dos Deputados e do Senado Federal. <a href="./metodologia">Como os votos são classificados</a>.</p>
