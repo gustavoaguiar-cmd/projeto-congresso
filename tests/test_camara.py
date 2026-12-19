@@ -44,3 +44,21 @@ def test_ano_fechado():
     assert ano_fechado(2025, dezembro_2026)        # ano passado, fora de janeiro: fechado
     assert not ano_fechado(2026, dezembro_2026)    # ano atual: aberto
     assert not ano_fechado(2026, janeiro_2027)     # em janeiro, o ano anterior ainda recebe correções
+
+
+def test_falha_da_api_mantem_copia_anterior(tmp_path):
+    import httpx
+
+    from coleta.camara import gravar_jsonl
+
+    bruto = tmp_path / "x.jsonl"
+    bruto.write_text("velho\n")
+
+    def falha(saida):
+        saida.write("pela metade")
+        raise httpx.ConnectTimeout("sem resposta")
+
+    assert gravar_jsonl(bruto, falha) is True
+    assert bruto.read_text() == "velho\n"  # a cópia anterior não foi estragada
+    bruto.unlink()
+    assert gravar_jsonl(bruto, falha) is False  # sem cópia anterior, a falha aparece

@@ -115,6 +115,40 @@ def coletar_votacoes(anos: list[int], forcar: bool = False) -> list[str]:
     return falhas
 
 
+def paginas(cliente: httpx.Client, url: str, params: dict | None):
+    """Percorre todas as páginas de uma lista da API, devolvendo item por item."""
+    while url:
+        resposta = pedir_json(cliente, url, params)
+        yield from resposta["dados"]
+        url, params = proxima_pagina(resposta), None  # o link "next" já traz os parâmetros
+
+
+def contar(parquet: Path) -> int:
+    return duckdb.sql(f"SELECT count(*) FROM '{parquet}'").fetchall()[0][0]
+
+
+def gravar_jsonl(bruto: Path, escrever) -> bool:
+    """Grava a resposta da API num arquivo novo e só troca o antigo se tudo deu certo.
+
+    `escrever(saida)` faz os pedidos e escreve as linhas. Se a API falhar no meio
+    (a da Câmara às vezes não responde), a cópia do dia anterior continua valendo.
+    Devolve False só se falhou e não havia cópia anterior.
+    """
+    parcial = bruto.with_suffix(".parcial")
+    try:
+        with parcial.open("w") as saida:
+            escrever(saida)
+    except httpx.HTTPError as erro:
+        parcial.unlink(missing_ok=True)
+        if not bruto.exists():
+            print(f"{bruto.name}: FALHOU e não há cópia anterior. {erro!r}")
+            return False
+        print(f"{bruto.name}: a API falhou ({erro!r}); usando a cópia anterior")
+        return True
+    parcial.replace(bruto)
+    return True
+
+
 def proxima_pagina(resposta: dict) -> str | None:
     """A API indica a próxima página num link com rel='next'. Sem ele, acabou."""
     for link in resposta.get("links", []):
@@ -128,31 +162,30 @@ def coletar_deputados(desde: int, ate: int) -> list[str]:
     PASTA_CSV.mkdir(parents=True, exist_ok=True)
     PASTA_PARQUET.mkdir(parents=True, exist_ok=True)
     bruto = PASTA_CSV / "deputados_legislaturas.jsonl"
-    total = 0
 
-    with httpx.Client(timeout=TEMPO, follow_redirects=True) as cliente, bruto.open("w") as saida:
-        for legislatura in range(desde, ate + 1):
-            url = f"{URL_API}/deputados"
-            params = {"idLegislatura": legislatura, "itens": 100, "ordem": "ASC", "ordenarPor": "nome"}
-            quantos = 0
-            while url:  # repete enquanto houver próxima página
-                resposta = pedir_json(cliente, url, params)
-                for deputado in resposta["dados"]:
+    def escrever(saida) -> None:
+        with httpx.Client(timeout=TEMPO, follow_redirects=True) as cliente:
+            for legislatura in range(desde, ate + 1):
+                params = {"idLegislatura": legislatura, "itens": 100, "ordem": "ASC", "ordenarPor": "nome"}
+                quantos = 0
+                for deputado in paginas(cliente, f"{URL_API}/deputados", params):
                     saida.write(json.dumps(deputado, ensure_ascii=False) + "\n")
                     quantos += 1
-                url = proxima_pagina(resposta)
-                params = None  # o link "next" já traz os parâmetros no endereço
-            print(f"legislatura {legislatura}: {quantos} deputados")
-            total += quantos
+                print(f"legislatura {legislatura}: {quantos} deputados")
 
-    parquet = PASTA_PARQUET / "deputados_legislaturas.parquet"
-    duckdb.sql(f"COPY (SELECT * FROM read_json('{bruto}')) TO '{parquet}' (FORMAT parquet)")
-    print(f"deputados_legislaturas: {total} linhas")
-    coletar_em_exercicio()
-    return []
+    falhas = []
+    if gravar_jsonl(bruto, escrever):
+        parquet = PASTA_PARQUET / "deputados_legislaturas.parquet"
+        duckdb.sql(f"COPY (SELECT * FROM read_json('{bruto}')) TO '{parquet}' (FORMAT parquet)")
+        print(f"deputados_legislaturas: {contar(parquet)} linhas")
+    else:
+        falhas.append("deputados")
+    if not coletar_em_exercicio():
+        falhas.append("em exercício")
+    return falhas
 
 
-def coletar_em_exercicio() -> None:
+def coletar_em_exercicio() -> bool:
     """Quem ocupa as 513 cadeiras hoje.
 
     Sem o filtro de legislatura, a API devolve só os deputados em exercício:
@@ -160,17 +193,18 @@ def coletar_em_exercicio() -> None:
     Ao longo de quatro anos, bem mais de 513 pessoas passam pelas cadeiras.
     """
     bruto = PASTA_CSV / "deputados_em_exercicio.jsonl"
-    with httpx.Client(timeout=TEMPO, follow_redirects=True) as cliente, bruto.open("w") as saida:
-        url, params, quantos = f"{URL_API}/deputados", {"itens": 100}, 0
-        while url:
-            resposta = pedir_json(cliente, url, params)
-            for deputado in resposta["dados"]:
+
+    def escrever(saida) -> None:
+        with httpx.Client(timeout=TEMPO, follow_redirects=True) as cliente:
+            for deputado in paginas(cliente, f"{URL_API}/deputados", {"itens": 100}):
                 saida.write(json.dumps(deputado, ensure_ascii=False) + "\n")
-                quantos += 1
-            url, params = proxima_pagina(resposta), None
+
+    if not gravar_jsonl(bruto, escrever):
+        return False
     parquet = PASTA_PARQUET / "deputados_em_exercicio.parquet"
     duckdb.sql(f"COPY (SELECT id, nome, siglaPartido, siglaUf FROM read_json('{bruto}')) TO '{parquet}' (FORMAT parquet)")
-    print(f"deputados em exercício hoje: {quantos}")
+    print(f"deputados em exercício hoje: {contar(parquet)}")
+    return True
 
 
 def coletar_temas() -> list[str]:
@@ -240,20 +274,19 @@ def coletar_lideres(legislaturas: list[int]) -> list[str]:
     PASTA_CSV.mkdir(parents=True, exist_ok=True)
     PASTA_PARQUET.mkdir(parents=True, exist_ok=True)
     bruto = PASTA_CSV / "lideres.jsonl"
-    with httpx.Client(timeout=TEMPO, follow_redirects=True) as cliente, bruto.open("w") as saida:
-        for legislatura in legislaturas:
-            url = f"{URL_API}/legislaturas/{legislatura}/lideres"
-            params = {"itens": 100}
-            quantos = 0
-            while url:
-                resposta = pedir_json(cliente, url, params)
-                for lider in resposta["dados"]:
+
+    def escrever(saida) -> None:
+        with httpx.Client(timeout=TEMPO, follow_redirects=True) as cliente:
+            for legislatura in legislaturas:
+                quantos = 0
+                for lider in paginas(cliente, f"{URL_API}/legislaturas/{legislatura}/lideres", {"itens": 100}):
                     lider["idLegislatura"] = legislatura  # anotamos de qual legislatura veio
                     saida.write(json.dumps(lider, ensure_ascii=False) + "\n")
                     quantos += 1
-                url = proxima_pagina(resposta)
-                params = None
-            print(f"líderes legislatura {legislatura}: {quantos} registros")
+                print(f"líderes legislatura {legislatura}: {quantos} registros")
+
+    if not gravar_jsonl(bruto, escrever):
+        return ["lideres"]
     parquet = PASTA_PARQUET / "lideres.parquet"
     duckdb.sql(f"COPY (SELECT * FROM read_json('{bruto}')) TO '{parquet}' (FORMAT parquet)")
     return []

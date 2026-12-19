@@ -154,8 +154,13 @@ def coletar_senadores(legislaturas: list[int]) -> None:
     print(f"senadores: {n} linhas")
 
     # Quem está no exercício do mandato hoje (81 cadeiras, titulares ou suplentes).
-    with httpx.Client(timeout=TEMPO, follow_redirects=True) as cliente:
-        resposta = pedir_json(cliente, f"{BASE}/senador/lista/atual.json")
+    # Se falhar, fica a lista de ontem (ou nenhuma: o site então mostra todos).
+    try:
+        with httpx.Client(timeout=TEMPO, follow_redirects=True) as cliente:
+            resposta = pedir_json(cliente, f"{BASE}/senador/lista/atual.json")
+    except httpx.HTTPError as erro:
+        print(f"senadores em exercício: a API falhou ({erro!r}); mantida a lista anterior, se houver")
+        return
     atuais = resposta["ListaParlamentarEmExercicio"]["Parlamentares"]["Parlamentar"]
     n = gravar(
         [{"senador_id": int(p["IdentificacaoParlamentar"]["CodigoParlamentar"])} for p in atuais],
