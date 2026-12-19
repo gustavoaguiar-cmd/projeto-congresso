@@ -84,7 +84,7 @@ const linhas = sen.votos.map(([id, voto, alin]) => {
     temas: v.secreta ? "Votação secreta" : "—",
     ementa: v.ementa,
     // O Senado registra ausências com siglas (AP, LS, MIS...); traduzimos para o leitor.
-    voto: alin === "voto secreto" ? "em votação secreta"
+    voto: alin === "voto secreto" ? "em sigilo (votação secreta)"
       : alin === "ausente ou licenciado" ? `— ausente ou de licença (${voto})`
       : alin === "presente sem votar" ? "— presente, sem votar"
       : voto ?? "—",
