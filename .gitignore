@@ -3,7 +3,7 @@
 # --- Dados ---
 # Os dados brutos e tratados são grandes e mudam toda semana.
 # Eles serão publicados à parte (Hugging Face), não dentro do repositório.
-data/
+/data/
 
 # --- Python ---
 # Cache que o Python gera ao executar o código. É recriado sozinho.
@@ -22,3 +22,8 @@ __pycache__/
 .DS_Store
 .vscode/
 .idea/
+
+# --- Site ---
+site/node_modules/
+site/dist/
+site/src/.observablehq/cache/

@@ -1,0 +1,79 @@
+# Atualização completa: coleta, cruzamentos, envio ao Hugging Face e site.
+# Roda sozinho todo dia de manhã e também pelo botão "Run workflow".
+
+name: Atualizar dados e site
+
+on:
+  schedule:
+    - cron: "23 9 * * *"   # 9h23 UTC = 6h23 em Brasília, todos os dias
+  workflow_dispatch:
+    inputs:
+      anos:
+        description: "Anos separados por espaço (vazio = de 2019 até o ano atual)"
+        default: ""
+
+# Só uma atualização por vez: se uma começar com outra rodando, espera.
+concurrency:
+  group: atualizar
+  cancel-in-progress: false
+
+jobs:
+  dados:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+      - run: uv sync
+
+      # Guarda os arquivos brutos entre execuções: anos fechados não são baixados de novo.
+      - uses: actions/cache@v4
+        with:
+          path: data/raw
+          key: dados-brutos-${{ github.run_id }}
+          restore-keys: dados-brutos-
+
+      # Anos pedidos no botão ou, no automático, de 2019 até o ano atual.
+      - name: Definir anos
+        run: |
+          ANOS="${{ inputs.anos }}"
+          if [ -z "$ANOS" ]; then ANOS=$(seq -s ' ' 2019 "$(date +%Y)"); fi
+          echo "ANOS=$ANOS" >> "$GITHUB_ENV"
+          echo "Anos: $ANOS"
+
+      - run: uv run python -m coleta.camara votacoes --anos $ANOS
+      - run: uv run python -m coleta.camara deputados
+      - run: uv run python -m coleta.camara lideres
+      - run: uv run python -m coleta.senado --anos $ANOS
+      - run: uv run python -m transform.painel
+      - run: uv run python -m transform.painel_senado
+
+      # Envio para o Hugging Face: guarda os dados de forma permanente e pública.
+      - run: uv run python -m publicar.huggingface
+        env:
+          HF_TOKEN: ${{ secrets.HF_TOKEN }}
+
+      # Site: os carregadores de dados em Python leem os Parquet gerados acima.
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm ci
+        working-directory: site
+      - run: uv run npm run build
+        working-directory: site
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: site/dist
+
+  site:
+    needs: dados
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write      # publicar no GitHub Pages
+      id-token: write   # provar ao Pages que o envio vem deste repositório
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - id: deploy
+        uses: actions/deploy-pages@v4
