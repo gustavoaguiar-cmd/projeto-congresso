@@ -3,7 +3,10 @@
 Saídas (em data/parquet/painel/):
     votacoes_plenario   uma linha por votação nominal do plenário, com o projeto votado
     votos_deputados     uma linha por deputado em cada votação: como votou e se seguiu o governo
-    governismo          uma linha por deputado e legislatura: % de votos com o governo e mandatos
+    governismo          uma linha por deputado e governo: % de votos com o governo e mandatos
+
+O assunto (tema) de cada projeto vem da classificação da própria Câmara
+(arquivo proposicoesTemas), quando ele já foi baixado.
 
 Como rodar:
     uv run python -m transform.painel
@@ -15,6 +18,7 @@ import duckdb
 
 ORIGEM = "data/parquet/camara"
 DESTINO = Path("data/parquet/painel")
+GOVERNOS = "seeds/governos.csv"
 
 # Mínimo de votos comparáveis para um deputado entrar nos rankings.
 # Quem votou pouco (suplente por 1 mês, por exemplo) teria um % instável.
@@ -26,10 +30,24 @@ def tabela(tema: str) -> str:
     return f"read_parquet('{ORIGEM}/{tema}-*.parquet', union_by_name=true)"
 
 
+# Assunto de cada votação: os temas de todos os projetos envolvidos nela.
+# Liga a votação ao projeto pelo endereço (URI) do projeto na API da Câmara.
+CTE_TEMAS = f"""
+temas AS (
+    SELECT vp.idVotacao, string_agg(DISTINCT t.tema, ' · ' ORDER BY t.tema) AS temas
+    FROM {tabela('votacoesProposicoes')} vp
+    JOIN read_parquet('{ORIGEM}/temas-*.parquet', union_by_name=true) t
+      ON t.uriProposicao = vp.proposicao_uri
+    GROUP BY vp.idVotacao
+),"""
+CTE_SEM_TEMAS = """
+temas AS (SELECT NULL::VARCHAR AS idVotacao, NULL::VARCHAR AS temas WHERE false),"""
+
 # 1. Votações nominais do plenário, com o projeto votado e a orientação do governo.
 SQL_VOTACOES = f"""
 CREATE OR REPLACE TABLE votacoes_plenario AS
-WITH nominais AS (
+WITH {{temas}}
+nominais AS (
     -- Só votações que têm votos individuais registrados (exclui as simbólicas).
     SELECT DISTINCT idVotacao FROM {tabela('votacoesVotos')}
 ),
@@ -37,8 +55,12 @@ projetos AS (
     -- Uma votação pode envolver mais de um projeto: juntamos os títulos num texto só.
     SELECT idVotacao,
            string_agg(DISTINCT proposicao_titulo, ' | ') AS projetos,
-           any_value(proposicao_ementa)                  AS ementa,
-           any_value(proposicao_siglaTipo)               AS tipo_projeto
+           -- Na votação de urgência entram o requerimento (REQ) e o projeto;
+           -- o tipo e a ementa que interessam são os do projeto, não os do REQ.
+           coalesce(any_value(proposicao_ementa) FILTER (WHERE proposicao_siglaTipo <> 'REQ'),
+                    any_value(proposicao_ementa))        AS ementa,
+           coalesce(any_value(proposicao_siglaTipo) FILTER (WHERE proposicao_siglaTipo <> 'REQ'),
+                    any_value(proposicao_siglaTipo))     AS tipo_projeto
     FROM {tabela('votacoesProposicoes')}
     GROUP BY idVotacao
 ),
@@ -93,12 +115,18 @@ SELECT v.id AS idVotacao,
        CASE WHEN g.orient_governo IS NOT NULL THEN 'explícita'
             WHEN vl.voto_lider IS NOT NULL    THEN 'inferida: voto do líder do governo'
        END AS fonte_orientacao,
-       vl.lider_id
+       vl.lider_id,
+       t.temas,
+       -- Qual governo estava no poder na data da votação.
+       gv.presidente AS governo
 FROM {tabela('votacoes')} v
 JOIN nominais n ON n.idVotacao = v.id
 LEFT JOIN projetos p ON p.idVotacao = v.id
 LEFT JOIN governo g  ON g.idVotacao = v.id
 LEFT JOIN voto_do_lider vl ON vl.idVotacao = v.id
+LEFT JOIN temas t ON t.idVotacao = v.id
+LEFT JOIN read_csv('{GOVERNOS}') gv
+       ON v.data::DATE BETWEEN gv.inicio::DATE AND coalesce(gv.fim::DATE, DATE '2099-12-31')
 WHERE v.siglaOrgao = 'PLEN'
 """
 
@@ -110,6 +138,9 @@ SELECT vp.idVotacao,
        vp.projetos,
        vp.ementa,
        vp.tipo_votacao,
+       vp.tipo_projeto,
+       vp.temas,
+       vp.governo,
        vt.deputado_id,
        vt.deputado_nome          AS nome,
        vt.deputado_siglaPartido  AS partido,
@@ -148,7 +179,8 @@ UPDATE votos_deputados SET seguiu_governo = CASE alinhamento
     WHEN 'seguiu' THEN true WHEN 'contrariou' THEN false END;
 """
 
-# 3. Resumo por deputado e legislatura, com o número de mandatos desde 1983.
+# 3. Resumo por deputado e governo, com o número de mandatos desde 1983.
+#    Separar por governo evita misturar quem foi base de um e oposição do outro.
 SQL_GOVERNISMO = f"""
 CREATE OR REPLACE TABLE governismo AS
 WITH mandatos AS (
@@ -158,10 +190,10 @@ WITH mandatos AS (
 ),
 periodo AS (
     -- Para cada deputado: quantas votações nominais houve enquanto ele votava.
-    SELECT d.deputado_id, d.legislatura,
+    SELECT d.deputado_id, d.governo,
            (SELECT count(*) FROM votacoes_plenario vp
              WHERE vp.data BETWEEN d.inicio AND d.fim) AS votacoes_no_periodo
-    FROM (SELECT deputado_id, legislatura, min(data) inicio, max(data) fim
+    FROM (SELECT deputado_id, governo, min(data) inicio, max(data) fim
           FROM votos_deputados GROUP BY 1, 2) d
 )
 SELECT v.deputado_id,
@@ -169,7 +201,8 @@ SELECT v.deputado_id,
        -- O partido mais recente na legislatura (arg_max pega o valor da data maior).
        arg_max(v.partido, v.data)                AS partido,
        any_value(v.uf)                           AS uf,
-       v.legislatura,
+       v.governo,
+       arg_max(v.legislatura, v.data)            AS legislatura,
        count(*)                                  AS votos_registrados,
        count(v.seguiu_governo)                   AS votos_comparaveis,
        round(100 * avg(v.seguiu_governo::INT), 1) AS pct_com_governo,
@@ -186,8 +219,9 @@ SELECT v.deputado_id,
        m.mandatos_desde_1983
 FROM votos_deputados v
 LEFT JOIN mandatos m USING (deputado_id)
-LEFT JOIN periodo p USING (deputado_id, legislatura)
-GROUP BY v.deputado_id, v.legislatura, m.mandatos_desde_1983
+LEFT JOIN periodo p USING (deputado_id, governo)
+WHERE v.governo IS NOT NULL
+GROUP BY v.deputado_id, v.governo, m.mandatos_desde_1983
 """
 
 
@@ -195,8 +229,19 @@ def main() -> None:
     DESTINO.mkdir(parents=True, exist_ok=True)
     con = duckdb.connect()  # banco em memória: some quando o programa termina
 
-    for nome, sql in [("votacoes_plenario", SQL_VOTACOES), ("votos_deputados", SQL_VOTOS), ("governismo", SQL_GOVERNISMO)]:
-        con.sql(sql)
+    # Com os temas, se o arquivo existir e as colunas baterem; senão, sem eles.
+    sql_votacoes = SQL_VOTACOES.replace("{temas}", CTE_TEMAS)
+    if not list(Path(ORIGEM).glob("temas-*.parquet")):
+        sql_votacoes = SQL_VOTACOES.replace("{temas}", CTE_SEM_TEMAS)
+    try:
+        con.sql(sql_votacoes)
+    except duckdb.Error as erro:
+        print(f"Aviso: temas não puderam ser ligados ({erro}). Seguindo sem eles.")
+        con.sql(SQL_VOTACOES.replace("{temas}", CTE_SEM_TEMAS))
+
+    for nome, sql in [("votacoes_plenario", None), ("votos_deputados", SQL_VOTOS), ("governismo", SQL_GOVERNISMO)]:
+        if sql:
+            con.sql(sql)
         if nome == "votos_deputados":
             con.sql(SQL_SEGUIU)
         con.sql(f"COPY {nome} TO '{DESTINO / nome}.parquet' (FORMAT parquet)")
@@ -215,21 +260,26 @@ def main() -> None:
     print("\n=== Como os votos se distribuem em relação ao governo ===")
     con.sql("SELECT alinhamento, count(*) votos FROM votos_deputados GROUP BY 1 ORDER BY 2 DESC").show()
 
-    print("\n=== Governismo por partido (legislatura 57) ===")
+    print("\n=== Votações com assunto identificado ===")
+    con.sql("SELECT count(*) total, count(temas) com_tema FROM votacoes_plenario").show()
+
+    print("\n=== Governismo por partido (governo atual) ===")
     con.sql(f"""
         SELECT partido, count(*) deputados, round(avg(pct_com_governo), 1) AS pct_medio
         FROM governismo
-        WHERE legislatura = 57 AND votos_comparaveis >= {MINIMO_VOTOS}
+        WHERE governo = (SELECT presidente FROM read_csv('{GOVERNOS}') WHERE fim IS NULL)
+          AND votos_comparaveis >= {MINIMO_VOTOS}
         GROUP BY 1 HAVING count(*) >= 3 ORDER BY 3 DESC
     """).show(max_rows=40)
 
-    print("\n=== Governismo por número de mandatos (legislatura 57) ===")
+    print("\n=== Governismo por número de mandatos (governo atual) ===")
     con.sql(f"""
         SELECT CASE WHEN mandatos_desde_1983 >= 4 THEN '4 ou mais'
                     ELSE mandatos_desde_1983::VARCHAR END AS mandatos,
                count(*) deputados, round(avg(pct_com_governo), 1) AS pct_medio
         FROM governismo
-        WHERE legislatura = 57 AND votos_comparaveis >= {MINIMO_VOTOS}
+        WHERE governo = (SELECT presidente FROM read_csv('{GOVERNOS}') WHERE fim IS NULL)
+          AND votos_comparaveis >= {MINIMO_VOTOS}
         GROUP BY 1 ORDER BY 1
     """).show()
 

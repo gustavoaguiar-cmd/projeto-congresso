@@ -143,6 +143,45 @@ def coletar_deputados(desde: int, ate: int) -> list[str]:
     return []
 
 
+def coletar_temas() -> list[str]:
+    """Assunto (tema) dos projetos votados, pela classificação da própria Câmara.
+
+    O arquivo de temas é organizado pelo ano em que o projeto foi apresentado,
+    e um projeto votado em 2025 pode ser de 2014. Por isso baixamos os anos de
+    todos os projetos que aparecem nas votações.
+    """
+    anos = sorted(
+        ano for (ano,) in duckdb.sql(f"""
+            SELECT DISTINCT proposicao_ano
+            FROM read_parquet('{PASTA_PARQUET}/votacoesProposicoes-*.parquet', union_by_name=true)
+            WHERE proposicao_ano IS NOT NULL
+        """).fetchall()
+    )
+    print(f"Anos de apresentação dos projetos votados: {anos[0]} a {anos[-1]} ({len(anos)} anos)")
+    falhas = []
+    with httpx.Client(timeout=TEMPO, follow_redirects=True) as cliente:
+        for ano in anos:
+            csv = PASTA_CSV / f"temas-{ano}.csv"
+            if not (csv.exists() and ano_fechado(ano)):
+                try:
+                    baixar(cliente, montar_url("proposicoesTemas", ano), csv)
+                except httpx.HTTPError as erro:
+                    print(f"temas-{ano}: FALHOU. {type(erro).__name__}: {erro}")
+                    falhas.append(f"temas-{ano}")
+                    continue
+            try:
+                converter_para_parquet(csv, PASTA_PARQUET / f"temas-{ano}.parquet")
+            except duckdb.Error as erro:
+                print(f"temas-{ano}: conversão falhou: {erro}")
+                falhas.append(f"temas-{ano}")
+    colunas = duckdb.sql(f"DESCRIBE SELECT * FROM '{PASTA_PARQUET}/temas-{anos[-1]}.parquet'").fetchall()
+    print(f"temas: colunas {', '.join(c[0] for c in colunas)}")
+    # Falta de tema não deve parar a atualização: o voto continua valendo sem o assunto.
+    if falhas:
+        print(f"Aviso: anos de temas com falha: {', '.join(falhas)}")
+    return []
+
+
 def coletar_lideres(legislaturas: list[int]) -> list[str]:
     """Líderes e vice-líderes de cada bancada (inclusive Governo) por legislatura."""
     PASTA_CSV.mkdir(parents=True, exist_ok=True)
@@ -183,8 +222,12 @@ def main() -> None:
     p_lid = sub.add_parser("lideres", help="líderes de bancada por legislatura (API)")
     p_lid.add_argument("--legislaturas", type=int, nargs="+", default=[56, 57])
 
+    sub.add_parser("temas", help="assunto dos projetos votados (arquivos anuais)")
+
     args = parser.parse_args()
-    if args.comando == "votacoes":
+    if args.comando == "temas":
+        falhas = coletar_temas()
+    elif args.comando == "votacoes":
         falhas = coletar_votacoes(args.anos, args.forcar)
     elif args.comando == "deputados":
         falhas = coletar_deputados(args.desde, args.ate)

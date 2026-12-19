@@ -11,7 +11,7 @@ def test_painel_senado(tmp_path, monkeypatch):
     pasta.mkdir(parents=True)
     (tmp_path / "seeds").mkdir()
     (tmp_path / "seeds/governos.csv").write_text(
-        "presidente,partido_na_posse,inicio,fim\nGoverno A,AAA,2023-01-01,\n", encoding="utf-8"
+        "presidente,nome_curto,partido_na_posse,inicio,fim\nGoverno A,A,AAA,2023-01-01,\n", encoding="utf-8"
     )
 
     def gravar(sql: str, nome: str) -> None:

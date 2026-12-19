@@ -44,6 +44,7 @@ jobs:
       - run: uv run python -m coleta.camara votacoes --anos $ANOS
       - run: uv run python -m coleta.camara deputados
       - run: uv run python -m coleta.camara lideres
+      - run: uv run python -m coleta.camara temas
       - run: uv run python -m coleta.senado --anos $ANOS
       - run: uv run python -m transform.painel
       - run: uv run python -m transform.painel_senado
@@ -59,6 +60,8 @@ jobs:
           node-version: 22
       - run: npm ci
         working-directory: site
+      # Lista dos deputados que ganham página própria no site.
+      - run: uv run python -m publicar.ids_site
       - run: uv run npm run build
         working-directory: site
       - uses: actions/upload-pages-artifact@v3

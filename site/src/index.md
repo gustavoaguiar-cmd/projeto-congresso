@@ -13,6 +13,7 @@ const senadoPartidos = FileAttachment("data/senado_partidos.csv").csv({typed: tr
 ```
 
 ```js
+import {rotuloGoverno} from "./components/glossario.js";
 const num = (x) => x.toLocaleString("pt-BR");
 const governoAtual = resumo.governos.find((g) => g.fim === null);
 ```
@@ -26,7 +27,7 @@ const governoAtual = resumo.governos.find((g) => g.fim === null);
 
 ## Alinhamento à orientação do governo, por partido
 
-Média dos parlamentares de cada partido no governo atual (${governoAtual.presidente}). Só entram votos em que o governo orientou Sim ou Não e parlamentares com votos suficientes.
+Média dos parlamentares de cada partido no período ${rotuloGoverno(governoAtual)}. Só entram votos em que o governo orientou Sim ou Não e parlamentares com votos suficientes.
 
 ```js
 function barras(dados, titulo, width) {
@@ -38,7 +39,7 @@ function barras(dados, titulo, width) {
     x: {domain: [0, 100], label: "% de votos iguais à orientação do governo", grid: true},
     y: {label: null},
     marks: [
-      Plot.barX(dados, {x: "pct_medio", y: "partido", sort: {y: "-x"}, fill: "var(--theme-foreground-focus)"}),
+      Plot.barX(dados, {x: "pct_medio", y: "partido", sort: {y: "-x"}, fill: "#3b5bdb"}),
       Plot.text(dados, {x: "pct_medio", y: "partido", text: (d) => d.pct_medio.toLocaleString("pt-BR"), dx: 18}),
       Plot.ruleX([0])
     ]
@@ -47,8 +48,8 @@ function barras(dados, titulo, width) {
 ```
 
 <div class="grid grid-cols-2">
-  <div class="card">${resize((width) => barras(camaraPartidos.filter((d) => d.legislatura === 57), "Câmara dos Deputados · legislatura 57", width))}</div>
+  <div class="card">${resize((width) => barras(camaraPartidos.filter((d) => d.governo === governoAtual.presidente), "Câmara dos Deputados", width))}</div>
   <div class="card">${resize((width) => barras(senadoPartidos.filter((d) => d.governo === governoAtual.presidente), "Senado Federal", width))}</div>
 </div>
 
-<p class="muted">Dados atualizados em ${resumo.gerado_em}. Fontes: dados abertos da Câmara dos Deputados e do Senado Federal. <a href="./metodologia">Como os votos são classificados</a>.</p>
+<p class="muted">Dados atualizados em ${resumo.gerado_em}. Veja <a href="./camara">cada deputado</a> e <a href="./votacoes">cada votação</a>. Fontes: dados abertos da Câmara dos Deputados e do Senado Federal. <a href="./metodologia">Como os votos são classificados</a>.</p>

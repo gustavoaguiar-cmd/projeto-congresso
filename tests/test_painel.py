@@ -14,6 +14,10 @@ def test_painel(tmp_path, monkeypatch):
     monkeypatch.chdir(tmp_path)
     pasta = tmp_path / "data/parquet/camara"
     pasta.mkdir(parents=True)
+    (tmp_path / "seeds").mkdir()
+    (tmp_path / "seeds/governos.csv").write_text(
+        "presidente,nome_curto,partido_na_posse,inicio,fim\nGoverno A,A,AAA,2025-01-01,\n", encoding="utf-8"
+    )
 
     # Duas votações no plenário (uma de urgência) e uma simbólica, sem votos.
     criar_parquet("""
@@ -50,10 +54,16 @@ def test_painel(tmp_path, monkeypatch):
     """, f"{pasta}/votacoesOrientacoes-2025.parquet")
 
     criar_parquet("""
-        SELECT * FROM (VALUES ('V1', 'REQ 1/2025', 'Urgência para o PL 10', 'REQ'),
-                              ('V2', 'PL 10/2025', 'Dispõe sobre X', 'PL'))
-        t(idVotacao, proposicao_titulo, proposicao_ementa, proposicao_siglaTipo)
+        SELECT * FROM (VALUES ('V1', 'REQ 1/2025', 'Urgência para o PL 10', 'REQ', 'u/req1'),
+                              ('V1', 'PL 10/2025', 'Dispõe sobre X', 'PL', 'u/pl10'),
+                              ('V2', 'PL 10/2025', 'Dispõe sobre X', 'PL', 'u/pl10'))
+        t(idVotacao, proposicao_titulo, proposicao_ementa, proposicao_siglaTipo, proposicao_uri)
     """, f"{pasta}/votacoesProposicoes-2025.parquet")
+
+    # O PL 10 é classificado pela Câmara em dois temas.
+    criar_parquet("""
+        SELECT * FROM (VALUES ('u/pl10', 'Saúde'), ('u/pl10', 'Finanças Públicas')) t(uriProposicao, tema)
+    """, f"{pasta}/temas-2025.parquet")
 
     # Ana é a líder do governo desde 2025. Na V6 não houve orientação registrada.
     duckdb.sql(f"""
@@ -76,6 +86,11 @@ def test_painel(tmp_path, monkeypatch):
     assert votacoes == [
         ("V1", "urgência"), ("V2", "mérito"), ("V4", "mérito"), ("V5", "mérito"), ("V6", "mérito"),
     ]
+
+    temas = duckdb.sql(f"""
+        SELECT idVotacao, temas FROM '{saida}/votacoes_plenario.parquet' WHERE idVotacao = 'V2'
+    """).fetchall()
+    assert temas == [("V2", "Finanças Públicas · Saúde")]
 
     rotulos = duckdb.sql(f"""
         SELECT idVotacao, nome, alinhamento FROM '{saida}/votos_deputados.parquet'
