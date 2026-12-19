@@ -48,9 +48,15 @@ jobs:
       - run: uv run python -m coleta.camara deputados
       - run: uv run python -m coleta.camara lideres
       - run: uv run python -m coleta.camara temas
+      - run: uv run python -m coleta.camara cadastro
       - run: uv run python -m coleta.senado --anos $ANOS
+      - run: uv run python -m coleta.senado --senadores
+
+      # Emendas parlamentares: arquivo em lote do Portal da Transparência.
+      - run: uv run python -m coleta.emendas
       - run: uv run python -m transform.painel
       - run: uv run python -m transform.painel_senado
+      - run: uv run python -m transform.emendas
 
       # Envio para o Hugging Face: guarda os dados de forma permanente e pública.
       - run: uv run python -m publicar.huggingface

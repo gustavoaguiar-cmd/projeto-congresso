@@ -132,11 +132,37 @@ def coletar(anos: list[int], forcar: bool = False) -> list[str]:
     return falhas
 
 
+def coletar_senadores(legislaturas: list[int]) -> None:
+    """Senadores de cada legislatura, com o nome completo (para ligar às emendas)."""
+    PASTA_BRUTO.mkdir(parents=True, exist_ok=True)
+    PASTA_PARQUET.mkdir(parents=True, exist_ok=True)
+    linhas = []
+    with httpx.Client(timeout=TEMPO, follow_redirects=True) as cliente:
+        for leg in legislaturas:
+            resposta = pedir_json(cliente, f"{BASE}/senador/lista/legislatura/{leg}.json")
+            lista = resposta["ListaParlamentarLegislatura"]["Parlamentares"]["Parlamentar"]
+            for p in lista:
+                ident = p.get("IdentificacaoParlamentar", {})
+                linhas.append({
+                    "senador_id": int(ident.get("CodigoParlamentar")),
+                    "nome": ident.get("NomeParlamentar"),
+                    "nome_completo": ident.get("NomeCompletoParlamentar"),
+                    "legislatura": leg,
+                })
+            print(f"senadores legislatura {leg}: {len(lista)}")
+    n = gravar(linhas, "senadores")
+    print(f"senadores: {n} linhas")
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description="Coleta votações do Senado.")
-    parser.add_argument("--anos", type=int, nargs="+", required=True)
+    parser.add_argument("--anos", type=int, nargs="+")
+    parser.add_argument("--senadores", action="store_true", help="coleta a lista de senadores (legislaturas 56 e 57)")
     parser.add_argument("--forcar", action="store_true", help="baixa de novo mesmo os anos fechados")
     args = parser.parse_args()
+    if args.senadores:
+        coletar_senadores([56, 57])
+        return
 
     falhas = coletar(args.anos, args.forcar)
     if falhas:

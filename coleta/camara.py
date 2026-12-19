@@ -190,6 +190,29 @@ def coletar_temas() -> list[str]:
     return []
 
 
+def coletar_cadastro() -> list[str]:
+    """Cadastro de todos os deputados, com o nome civil.
+
+    O Portal da Transparência identifica o autor da emenda pelo nome, que às
+    vezes é o nome civil ("JOAO CARLOS BACELAR") e não o parlamentar ("Bacelar").
+    """
+    PASTA_CSV.mkdir(parents=True, exist_ok=True)
+    PASTA_PARQUET.mkdir(parents=True, exist_ok=True)
+    csv = PASTA_CSV / "deputados_cadastro.csv"
+    url = "https://dadosabertos.camara.leg.br/arquivos/deputados/csv/deputados.csv"
+    with httpx.Client(timeout=TEMPO, follow_redirects=True) as cliente:
+        try:
+            baixar(cliente, url, csv)
+        except httpx.HTTPError as erro:
+            if not csv.exists():
+                print(f"cadastro: FALHOU. {erro}")
+                return ["cadastro"]
+            print("cadastro: download falhou; usando a cópia anterior")
+    linhas, colunas = converter_para_parquet(csv, PASTA_PARQUET / "deputados_cadastro.parquet")
+    print(f"deputados_cadastro: {linhas} linhas; colunas: {', '.join(colunas)}")
+    return []
+
+
 def coletar_lideres(legislaturas: list[int]) -> list[str]:
     """Líderes e vice-líderes de cada bancada (inclusive Governo) por legislatura."""
     PASTA_CSV.mkdir(parents=True, exist_ok=True)
@@ -231,10 +254,13 @@ def main() -> None:
     p_lid.add_argument("--legislaturas", type=int, nargs="+", default=[56, 57])
 
     sub.add_parser("temas", help="assunto dos projetos votados (arquivos anuais)")
+    sub.add_parser("cadastro", help="cadastro de deputados com nome civil")
 
     args = parser.parse_args()
     if args.comando == "temas":
         falhas = coletar_temas()
+    elif args.comando == "cadastro":
+        falhas = coletar_cadastro()
     elif args.comando == "votacoes":
         falhas = coletar_votacoes(args.anos, args.forcar)
     elif args.comando == "deputados":
