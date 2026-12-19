@@ -1,15 +1,21 @@
-# Execução avulsa para explorar a estrutura de uma API nova.
-name: Explorar API do Senado
+# Execução avulsa para explorar a estrutura de uma fonte nova.
+name: Explorar fonte
 
 on:
   workflow_dispatch:
+    inputs:
+      modulo:
+        description: "Módulo a rodar (ex.: coleta.explorar_emendas)"
+        default: "coleta.explorar_emendas"
 
 jobs:
   explorar:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
       - uses: astral-sh/setup-uv@v6
       - run: uv sync
-      - run: uv run python -m coleta.explorar_senado
+      - run: uv run python -m ${{ inputs.modulo }}
+        env:
+          PORTAL_TRANSPARENCIA_CHAVE: ${{ secrets.PORTAL_TRANSPARENCIA_CHAVE }}
