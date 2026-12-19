@@ -142,27 +142,35 @@ display(ordenados.length
 
 ## Por estado
 
-Todas as emendas pagas no período (individuais, de bancada, de comissão e de relator), pelo estado de quem recebeu o dinheiro.
+Todas as emendas pagas no período (individuais, de bancada, de comissão e de relator), pelo estado onde o dinheiro foi aplicado. Estados mais populosos recebem mais em valor absoluto; o valor por habitante permite comparar.
 
 ```js
-const ufs = estados.filter((d) => d.governo === governo.presidente);
-const ordemUf = d3.groupSort(ufs, (v) => -d3.sum(v, (d) => d.pago_mi), (d) => d.uf);
+const medida = view(Inputs.radio(["Por habitante", "Valor total"], {label: "Mostrar", value: "Por habitante"}));
+```
+
+```js
+const temPop = estados.some((d) => d.populacao);
+const porHab = medida === "Por habitante" && temPop;
+const ufs = estados.filter((d) => d.governo === governo.presidente)
+  .map((d) => ({...d, valor: porHab ? d.reais_por_habitante : d.pago_mi}));
+const ordemUf = d3.groupSort(ufs, (v) => -d3.sum(v, (d) => d.valor), (d) => d.uf);
+const anoPop = estados.find((d) => d.ano_populacao)?.ano_populacao;
 ```
 
 <div class="card">${resize((width) => Plot.plot({
   width, height: Math.max(420, ordemUf.length * 18), marginLeft: 40,
-  x: {label: "Pago (R$ milhões) →", grid: true},
+  x: {label: porHab ? "Reais por habitante →" : "Pago (R$ milhões) →", grid: true},
   y: {label: null, domain: ordemUf},
   color: {legend: true, domain: ["Individual", "Bancada estadual", "Comissão", "Relator", "Outras"],
           range: ["#0f766e", "#5eead4", "#f59e0b", "#94a3b8", "#cbd5e1"]},
   marks: [
-    Plot.barX(ufs, {x: "pago_mi", y: "uf", fill: "tipo", tip: true,
-      title: (d) => `${d.uf} · ${d.tipo}\n${reais(d.pago_mi)}`}),
+    Plot.barX(ufs, {x: "valor", y: "uf", fill: "tipo", tip: true,
+      title: (d) => `${d.uf} · ${d.tipo}\n${reais(d.pago_mi)}${d.reais_por_habitante != null ? ` · R$ ${d.reais_por_habitante.toLocaleString("pt-BR")} por habitante` : ""}`}),
     Plot.ruleX([0])
   ]
 }))}</div>
 
-<p class="muted">Ainda não dividimos pela população de cada estado; o valor por habitante entra numa próxima versão.</p>
+<p class="muted">${temPop ? `População: estimativa do IBGE para ${anoPop}. ` : "A população do IBGE ainda não foi carregada; por enquanto só o valor total. "}Pagamentos feitos à Caixa, ao Banco do Brasil ou a empresas em Brasília entram no estado do convênio ou do local indicado na emenda, e não no Distrito Federal.</p>
 
 ## De onde vêm os dados
 

@@ -52,6 +52,10 @@ A Câmara tem 513 cadeiras e o Senado, 81. Ao longo de um mandato, porém, mais 
 
 **Como o pagamento chega ao parlamentar.** A fonte traz o nome do autor de cada emenda individual, não o número do cadastro. Ligamos o nome ao cadastro da Câmara e do Senado em etapas: nome idêntico; todas as palavras do nome contidas no nome do parlamentar; o mesmo sem sufixos como Filho e Júnior; e grafia quase igual. Títulos como "Dr." e "Pastor" são considerados nas duas formas. Se mais de uma pessoa servir, o autor fica de fora: preferimos perder um pedaço do dinheiro a atribuí-lo à pessoa errada. Casos conferidos à mão ficam em `seeds/autores_emendas.csv`, com o motivo. Quem foi deputado e depois senador tem o pagamento atribuído à Casa em que estava no mês.
 
+**Onde o dinheiro foi aplicado.** Parte dos pagamentos vai para a Caixa ou o Banco do Brasil, que operam convênios e contratos de repasse, ou para empresas pagas em Brasília. Nesses casos usamos o local do convênio da emenda (dividindo o valor na proporção de cada convênio, quando há mais de um) ou, sem convênio, o local de aplicação indicado na própria emenda. A soma dos valores não muda; só o lugar.
+
+**Por habitante.** O valor por estado é dividido pela população estimada pelo IBGE (tabela 6579 do SIDRA, último ano disponível).
+
 **O modelo.** Cada voto de deputado em que o governo orientou é uma linha: seguiu (1) ou não (0). O modelo compara cada deputado com ele mesmo (efeito fixo do deputado) e cada votação com ela mesma (efeito fixo da votação), e pergunta se, no mês seguinte a um pagamento, o voto com o governo fica mais frequente. Medimos o pagamento de duas formas: se houve algum (sim ou não) e quanto foi (por R$ 1 milhão). O erro-padrão é agrupado por deputado.
 
 **O teste de controle.** O mesmo modelo inclui o pagamento do mês *seguinte* à votação. Como o futuro não muda o voto de hoje, esse número deveria ficar perto de zero. Se não ficar, o padrão provavelmente vem de outra coisa (por exemplo, épocas do ano em que o governo paga mais e também ganha mais votações), e o site diz isso.

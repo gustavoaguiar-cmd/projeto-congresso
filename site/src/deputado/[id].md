@@ -72,7 +72,7 @@ display(buscaDestino.length
   : html`<div class="vazio">${destinos.length ? "Nenhum município com esse nome." : "Sem pagamentos de emendas individuais ligados a este nome."}</div>`);
 ```
 
-<p class="muted">Valor efetivamente pago (recebido pelo município, estado ou entidade), segundo o Portal da Transparência. "Emenda Pix" é a transferência especial, que cai direto no caixa do município ou do estado; "finalidade definida" vai para uma obra, serviço ou programa específico. Quando não há município, quem recebeu foi o próprio estado ou um órgão estadual. Valores em Brasília costumam ser pagamentos a quem opera ou executa a emenda pelo governo federal (a Caixa e o Banco do Brasil, que repassam o dinheiro de convênios e contratos de repasse, ou empresas contratadas diretamente), e não dinheiro gasto no Distrito Federal; nesses casos o registro não diz o município final. A coluna "Quem recebeu" mostra os principais favorecidos.</p>
+<p class="muted">Valor efetivamente pago (recebido pelo município, estado ou entidade), segundo o Portal da Transparência. "Emenda Pix" é a transferência especial, que cai direto no caixa do município ou do estado; "finalidade definida" vai para uma obra, serviço ou programa específico. Quando não há município, quem recebeu foi o próprio estado ou um órgão estadual. Quando o pagamento foi feito a quem opera ou executa a emenda pelo governo federal (a Caixa e o Banco do Brasil, que repassam o dinheiro de convênios e contratos de repasse, ou empresas pagas em Brasília), o município mostrado é o do convênio ou o indicado na própria emenda. A coluna "Quem recebeu" mostra quem foi pago.</p>
 
 ## Como votou, projeto por projeto
 
