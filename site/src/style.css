@@ -26,10 +26,13 @@ a { color: var(--primaria); }
 
 /* Topo */
 #observablehq-header { border-bottom: 1px solid var(--linha); background: #fff; }
-.topo { display: flex; align-items: center; justify-content: space-between; gap: 1rem; flex-wrap: wrap; width: 100%; }
+.topo { display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; flex-wrap: nowrap; width: 100%; min-width: 0; }
 .topo .marca { font-weight: 800; font-size: 1.05rem; color: var(--tinta); text-decoration: none; letter-spacing: -0.01em; }
 .topo .marca-icone { color: var(--primaria); }
-.topo .menu { display: flex; gap: 0.25rem; flex-wrap: wrap; }
+/* O menu nunca quebra linha: se não couber, rola de lado (o cabeçalho tem altura fixa). */
+.topo .menu { display: flex; gap: 0.15rem; flex-wrap: nowrap; overflow-x: auto; white-space: nowrap; scrollbar-width: none; min-width: 0; }
+.topo .menu::-webkit-scrollbar { display: none; }
+.topo .curto { display: none; }
 .topo .menu a { color: var(--tinta-suave); text-decoration: none; padding: 0.35rem 0.7rem; border-radius: 8px; font-weight: 550; }
 .topo .menu a:hover { background: var(--fundo-suave); color: var(--tinta); }
 .topo .menu a.ativo { background: var(--primaria-clara); color: var(--primaria); }
@@ -101,7 +104,40 @@ table.tabela a { font-weight: 600; text-decoration: none; }
 @media (max-width: 640px) {
   .hero { padding: 1.6rem 1.2rem; }
   .lista-votacoes summary .selo { margin-left: 0; }
+
+  /* Cabeçalho compacto: só o ícone da marca e o menu com nomes curtos. */
+  .topo .marca-texto, .topo .longo { display: none; }
+  .topo .curto { display: inline; }
+  .topo .menu a { padding: 0.3rem 0.5rem; font-size: 0.9rem; }
+
+  /* Tabela vira cartões: nome em cima, os números em duas colunas embaixo. */
+  .tabela-rolagem { overflow: visible; max-height: none; border: 0; background: none; }
+  table.tabela, table.tabela tbody { display: block; }
+  table.tabela thead { display: none; }
+  table.tabela tr {
+    display: grid; grid-template-columns: 1fr 1fr; gap: 0.15rem 0.8rem;
+    padding: 0.7rem 0.8rem; margin-bottom: 0.5rem;
+    border: 1px solid var(--linha); border-radius: 10px; background: #fff;
+  }
+  table.tabela td { display: flex; justify-content: space-between; gap: 0.4rem; padding: 0; border: 0; font-size: 0.88rem; }
+  table.tabela td.nome { grid-column: 1 / -1; font-size: 1rem; font-weight: 650; margin-bottom: 0.25rem; }
+  table.tabela td[data-rotulo]::before { content: attr(data-rotulo); color: var(--tinta-suave); }
 }
 
 /* Escolha de período (radio) */
 form label + div input[type=radio] { accent-color: var(--primaria); }
+
+/* Caixa de explicação curta (ex.: por que há mais de 513 deputados). */
+.explica { border-left: 4px solid var(--primaria); background: var(--primaria-clara); padding: 0.8rem 1rem; border-radius: 0 10px 10px 0; margin: 1rem 0; max-width: 70ch; }
+.explica p { margin: 0.3rem 0; }
+
+/* Página de emendas */
+.lead { font-size: 1.1rem; color: var(--tinta-suave); max-width: 70ch; }
+.resultado { border: 1px solid var(--linha); border-radius: 14px; background: #fff; padding: 1.1rem 1.2rem; }
+.resultado .frase { font-size: 1.15rem; font-weight: 650; margin: 0 0 0.5rem; max-width: 70ch; }
+.numero .nota { color: var(--tinta-suave); font-size: 0.85rem; }
+.resultado .numero .rotulo { text-transform: none; letter-spacing: 0; }
+details.glossario { border: 1px solid var(--linha); border-radius: 12px; padding: 0.6rem 1rem; background: #fff; margin: 1rem 0; }
+details.glossario summary { cursor: pointer; font-weight: 600; }
+a.cartao { text-decoration: none; color: inherit; display: block; }
+a.cartao:hover { border-color: var(--primaria); }

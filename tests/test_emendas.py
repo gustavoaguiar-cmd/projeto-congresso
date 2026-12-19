@@ -19,3 +19,10 @@ def test_nome_curto_dentro_do_nome_civil():
     autor = palavras(normalizar("Joao Bacelar"))
     civil = palavras(normalizar("João Carlos Bacelar Batista"))
     assert autor <= civil
+
+
+def test_titulos_saem_mas_podem_ficar():
+    assert normalizar("Dr. Luiz Antonio Teixeira Jr.") == "LUIZ ANTONIO TEIXEIRA JUNIOR"
+    assert normalizar("DEP. ROSEANA SARNEY") == "ROSEANA SARNEY"
+    # 'PADRE JOAO' sem o título viraria só 'JOAO', que serve para dezenas de pessoas.
+    assert normalizar("Padre João", com_titulos=True) == "PADRE JOAO"

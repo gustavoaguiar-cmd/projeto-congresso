@@ -148,7 +148,29 @@ def coletar_deputados(desde: int, ate: int) -> list[str]:
     parquet = PASTA_PARQUET / "deputados_legislaturas.parquet"
     duckdb.sql(f"COPY (SELECT * FROM read_json('{bruto}')) TO '{parquet}' (FORMAT parquet)")
     print(f"deputados_legislaturas: {total} linhas")
+    coletar_em_exercicio()
     return []
+
+
+def coletar_em_exercicio() -> None:
+    """Quem ocupa as 513 cadeiras hoje.
+
+    Sem o filtro de legislatura, a API devolve só os deputados em exercício:
+    os titulares e os suplentes que estão no lugar de um titular afastado.
+    Ao longo de quatro anos, bem mais de 513 pessoas passam pelas cadeiras.
+    """
+    bruto = PASTA_CSV / "deputados_em_exercicio.jsonl"
+    with httpx.Client(timeout=TEMPO, follow_redirects=True) as cliente, bruto.open("w") as saida:
+        url, params, quantos = f"{URL_API}/deputados", {"itens": 100}, 0
+        while url:
+            resposta = pedir_json(cliente, url, params)
+            for deputado in resposta["dados"]:
+                saida.write(json.dumps(deputado, ensure_ascii=False) + "\n")
+                quantos += 1
+            url, params = proxima_pagina(resposta), None
+    parquet = PASTA_PARQUET / "deputados_em_exercicio.parquet"
+    duckdb.sql(f"COPY (SELECT id, nome, siglaPartido, siglaUf FROM read_json('{bruto}')) TO '{parquet}' (FORMAT parquet)")
+    print(f"deputados em exercício hoje: {quantos}")
 
 
 def coletar_temas() -> list[str]:

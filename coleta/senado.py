@@ -153,6 +153,16 @@ def coletar_senadores(legislaturas: list[int]) -> None:
     n = gravar(linhas, "senadores")
     print(f"senadores: {n} linhas")
 
+    # Quem está no exercício do mandato hoje (81 cadeiras, titulares ou suplentes).
+    with httpx.Client(timeout=TEMPO, follow_redirects=True) as cliente:
+        resposta = pedir_json(cliente, f"{BASE}/senador/lista/atual.json")
+    atuais = resposta["ListaParlamentarEmExercicio"]["Parlamentares"]["Parlamentar"]
+    n = gravar(
+        [{"senador_id": int(p["IdentificacaoParlamentar"]["CodigoParlamentar"])} for p in atuais],
+        "senadores_em_exercicio",
+    )
+    print(f"senadores em exercício hoje: {n}")
+
 
 def main() -> None:
     parser = argparse.ArgumentParser(description="Coleta votações do Senado.")

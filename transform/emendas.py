@@ -14,6 +14,7 @@ Como rodar:
     uv run python -m transform.emendas
 """
 
+import json
 import re
 import unicodedata
 from collections import defaultdict
@@ -36,40 +37,71 @@ TITULOS = {
     "DR", "DRA", "PASTOR", "PASTORA", "PR", "PADRE", "CABO", "SARGENTO", "SGT", "SUBTENENTE",
     "TENENTE", "CAPITAO", "MAJOR", "CORONEL", "CEL", "GENERAL", "DELEGADO", "DELEGADA", "DEL",
     "PROFESSOR", "PROFESSORA", "PROF", "BISPO", "IRMAO", "IRMA", "MISSIONARIO", "COMANDANTE",
+    "DEP", "DEPUTADO", "DEPUTADA", "SEN", "SENADOR", "SENADORA",
 }
 # Sufixos de família: ajudam a separar homônimos, mas às vezes somem num dos nomes.
 SUFIXOS = {"FILHO", "JUNIOR", "NETO", "SOBRINHO"}
 
 
-def normalizar(nome: str | None) -> str:
-    """'Rodrigo da Zaeli (ex-parlamentar ...)' -> 'RODRIGO DA ZAELI'."""
+def normalizar(nome: str | None, *, com_titulos: bool = False) -> str:
+    """'Dr. Rodrigo da Zaeli (ex-parlamentar ...)' -> 'RODRIGO DA ZAELI'.
+
+    Com com_titulos=True o 'DR' fica: 'PADRE JOAO' só é único com o 'PADRE'.
+    """
     if not nome:
         return ""
     nome = re.sub(r"\(.*$", "", nome)  # tira observações entre parênteses
     nome = unicodedata.normalize("NFKD", nome).encode("ascii", "ignore").decode()  # tira acentos
     nome = re.sub(r"[^A-Za-z ]", " ", nome).upper()
     nome = re.sub(r"\bJR\b", "JUNIOR", nome)
-    return " ".join(p for p in nome.split() if p not in TITULOS)
+    return " ".join(p for p in nome.split() if com_titulos or p not in TITULOS)
 
 
 def palavras(nome: str) -> set[str]:
     return {p for p in nome.split() if p not in LIGACOES and len(p) > 1}
 
 
+def _nomes(*brutos: str | None) -> set[str]:
+    """Todas as formas de um nome: com e sem títulos."""
+    return {normalizar(n, com_titulos=t) for n in brutos for t in (True, False)} - {""}
+
+
 def candidatos() -> list[dict]:
-    """Deputados (legislaturas 56 e 57) e senadores, com todos os nomes conhecidos."""
-    lista = []
+    """Deputados das legislaturas 55 a 57 e senadores, com todos os nomes conhecidos.
+
+    A 55ª (2015–2019) entra porque emendas de quem saiu em janeiro de 2019
+    ainda são pagas depois: o dinheiro é dessa pessoa, mesmo sem votos no período.
+    Os nomes vêm de duas fontes da Câmara (cadastro e lista por legislatura),
+    porque uma às vezes traz o nome de urna que a outra não traz.
+    """
+    nomes = defaultdict(set)
     for dep_id, nome, civil in duckdb.sql(f"""
-        SELECT DISTINCT regexp_extract(uri, '(\\d+)$', 1)::BIGINT, nome, nomeCivil
+        SELECT regexp_extract(uri, '(\\d+)$', 1)::BIGINT, nome, nomeCivil
         FROM '{CAMARA}/deputados_cadastro.parquet'
-        WHERE idLegislaturaFinal >= 56
+        WHERE idLegislaturaFinal >= 55
+        UNION
+        SELECT id::BIGINT, nome, NULL FROM '{CAMARA}/deputados_legislaturas.parquet'
+        WHERE idLegislatura >= 55
     """).fetchall():
-        lista.append({"casa": "camara", "id": dep_id, "nomes": {normalizar(nome), normalizar(civil)} - {""}})
+        nomes[("camara", dep_id)] |= _nomes(nome, civil)
     for sen_id, nome, completo in duckdb.sql(f"""
         SELECT DISTINCT senador_id, nome, nome_completo FROM '{SENADO}/senadores.parquet'
     """).fetchall():
-        lista.append({"casa": "senado", "id": sen_id, "nomes": {normalizar(nome), normalizar(completo)} - {""}})
-    return lista
+        nomes[("senado", sen_id)] |= _nomes(nome, completo)
+    return [{"casa": c, "id": i, "nomes": n} for (c, i), n in nomes.items()]
+
+
+def correcoes_manuais() -> dict[str, tuple[str, int]]:
+    """Ligações conferidas à mão (seeds/autores_emendas.csv), para os casos que o algoritmo não resolve."""
+    caminho = Path("seeds/autores_emendas.csv")
+    if not caminho.exists():
+        return {}
+    return {
+        cod: (casa, int(pid))
+        for cod, casa, pid in duckdb.sql(
+            f"SELECT codigo_autor, casa, parlamentar_id FROM read_csv('{caminho}', all_varchar=true)"
+        ).fetchall()
+    }
 
 
 def ligar_autores() -> list[tuple]:
@@ -111,7 +143,11 @@ def ligar_autores() -> list[tuple]:
     def parecido(alvo: str) -> set:
         return {
             (p["casa"], p["id"]) for p in pessoas
-            if any(SequenceMatcher(None, alvo, n).ratio() >= 0.92 for n in p["nomes"])
+            # real_quick_ratio é um limite superior barato: descarta logo os nomes muito diferentes.
+            if any(
+                (m := SequenceMatcher(None, alvo, n)).real_quick_ratio() >= 0.92 and m.ratio() >= 0.92
+                for n in p["nomes"]
+            )
         }
 
     def resolvido(achados: set) -> bool:
@@ -119,19 +155,24 @@ def ligar_autores() -> list[tuple]:
         casas = [c for c, _ in achados]
         return len(achados) == 1 or (len(achados) == 2 and sorted(casas) == ["camara", "senado"])
 
+    manuais = correcoes_manuais()
     ligacoes = []
     for codigo, nome in autores:
-        alvo = normalizar(nome)
-        # Cada tentativa é uma função que recebe o nome normalizado do autor.
+        if codigo in manuais:
+            casa, pid = manuais[codigo]
+            ligacoes.append((codigo, nome, casa, pid, "conferido à mão"))
+            continue
+        # Cada tentativa é uma função que recebe o nome do autor como veio da fonte.
         tentativas = [
-            ("nome idêntico", lambda a: por_nome.get(a, set())),
-            ("palavras do nome", lambda a: contem(palavras(a), False)),
-            ("palavras sem sufixo", lambda a: contem(palavras(a), True)),
-            ("grafia parecida", parecido),
+            ("nome idêntico", lambda b: por_nome.get(normalizar(b, com_titulos=True), set())),
+            ("nome idêntico", lambda b: por_nome.get(normalizar(b), set())),
+            ("palavras do nome", lambda b: contem(palavras(normalizar(b)), False)),
+            ("palavras sem sufixo", lambda b: contem(palavras(normalizar(b)), True)),
+            ("grafia parecida", lambda b: parecido(normalizar(b))),
         ]
         ultimo = set()
         for metodo, tentar in tentativas:
-            achados = tentar(alvo)
+            achados = tentar(nome)
             if achados and resolvido(achados):
                 if len(achados) == 2:
                     metodo += " (deputado e senador)"
@@ -141,7 +182,13 @@ def ligar_autores() -> list[tuple]:
             ultimo = achados or ultimo
         else:
             ligacoes.append((codigo, nome, None, None, "ambíguo" if ultimo else "não encontrado"))
+            if ultimo:
+                AMBIGUOS[codigo] = sorted(ultimo)
     return ligacoes
+
+
+# Candidatos de cada autor ambíguo, para conferência no log (e correção em seeds/autores_emendas.csv).
+AMBIGUOS: dict[str, list] = {}
 
 
 def mandatos(con: duckdb.DuckDBPyConnection) -> None:
@@ -201,7 +248,7 @@ def main() -> None:
     """)
 
     print("=== Ligação autor -> parlamentar (emendas individuais) ===")
-    con.sql(f"""
+    cobertura = con.sql(f"""
         WITH valor_autor AS (
             SELECT "Código do Autor da Emenda" AS codigo_autor,
                    sum(replace("Valor Recebido", ',', '.')::DOUBLE) AS valor
@@ -216,7 +263,13 @@ def main() -> None:
         FROM (SELECT DISTINCT codigo_autor, metodo FROM autor_parlamentar) a
         JOIN valor_autor v USING (codigo_autor)
         GROUP BY 1 ORDER BY 3 DESC NULLS LAST
-    """).show()
+    """)
+    cobertura.show()
+    # O site mostra quanto do dinheiro conseguimos ligar a um parlamentar.
+    sem_ligacao = sum(pct for metodo, _, _, pct in cobertura.fetchall() if metodo in ("ambíguo", "não encontrado"))
+    (PAINEL / "emendas_cobertura.json").write_text(
+        json.dumps({"pct_valor_ligado": round(100 - sem_ligacao, 1)}, ensure_ascii=False)
+    )
     print("Exemplos de autores sem ligação (os de maior valor):")
     con.sql(f"""
         SELECT a.nome_autor, a.metodo,
@@ -226,6 +279,10 @@ def main() -> None:
         WHERE a.casa IS NULL AND p."Ano/Mês" >= '201902'
         GROUP BY 1, 2 ORDER BY 3 DESC LIMIT 15
     """).show(max_width=160)
+    print("Autores ambíguos e seus candidatos (para conferir e, se for o caso, pôr em seeds/autores_emendas.csv):")
+    nomes_de = {(p["casa"], p["id"]): sorted(p["nomes"]) for p in candidatos()}
+    for codigo, achados in sorted(AMBIGUOS.items()):
+        print(f"  {codigo}: " + " | ".join(f"{c} {i} {nomes_de.get((c, i), [])[:2]}" for c, i in achados))
 
     # 3. Total pago por parlamentar e governo, por tipo de emenda individual.
     con.sql(f"""

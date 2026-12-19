@@ -17,9 +17,10 @@ const governoAtual = resumo.governos.find((g) => g.fim === null);
 
 <div class="hero">
   <h1>Como cada deputado e senador vota, e quanto recebe em emendas</h1>
-  <p>Todos os votos nominais da Câmara e do Senado desde 2019, comparados com a orientação do governo. Em breve, cruzados com as emendas parlamentares pagas a cada um. Dados oficiais, método aberto.</p>
+  <p>Todos os votos nominais da Câmara e do Senado desde 2019, comparados com a orientação do governo e cruzados com as emendas parlamentares pagas a cada um. Dados oficiais, método aberto.</p>
   <div class="botoes">
     <a class="botao cheio" href="./camara">Ver os deputados</a>
+    <a class="botao vazado" href="./emendas">Emendas e votos</a>
     <a class="botao vazado" href="./votacoes">Ver as votações</a>
     <a class="botao vazado" href="./metodologia">Como funciona</a>
   </div>
@@ -29,6 +30,7 @@ const governoAtual = resumo.governos.find((g) => g.fim === null);
   <div class="numero"><div class="rotulo">Votações na Câmara</div><div class="valor">${num(resumo.camara_votacoes)}</div></div>
   <div class="numero"><div class="rotulo">Votos de deputados</div><div class="valor">${num(resumo.camara_votos)}</div></div>
   <div class="numero"><div class="rotulo">Votações no Senado</div><div class="valor">${num(resumo.senado_votacoes)}</div></div>
+  <div class="numero"><div class="rotulo">Emendas pagas desde 2019</div><div class="valor">R$ ${num(resumo.emendas_pago_bi)} bi</div></div>
   <div class="numero"><div class="rotulo">Votação mais recente</div><div class="valor">${new Date(resumo.ultima_votacao + "T12:00").toLocaleDateString("pt-BR")}</div></div>
 </div>
 
@@ -50,7 +52,7 @@ Média dos parlamentares de cada partido no período ${rotuloGoverno(governoAtua
 </div>
 
 <div class="cartoes">
-  <div class="cartao breve"><h3>Em breve: emendas parlamentares</h3><p>Quanto cada parlamentar e cada estado recebe em emendas, por tipo (individual, Pix, bancada, comissão), e se os pagamentos se concentram perto das votações importantes.</p></div>
+  <a class="cartao" href="./emendas"><h3>Emendas e votos</h3><p>Quanto cada parlamentar e cada estado recebeu em emendas desde 2019, por tipo (individual, Pix, bancada, comissão, relator), e se o mesmo deputado vota mais com o governo depois de um pagamento.</p></a>
 </div>
 
 <p class="muted">Dados atualizados em ${resumo.gerado_em}, todos os dias de manhã.</p>

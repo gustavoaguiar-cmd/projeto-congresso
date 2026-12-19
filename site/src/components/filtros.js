@@ -6,12 +6,12 @@ export function barraFiltros(campos) {
   return Inputs.form(campos, {template: (entradas) => html`<div class="filtros">${Object.values(entradas)}</div>`});
 }
 
-// Campo de busca com o rótulo em cima.
-export function campoBusca(dados, {placeholder, unidade}) {
+// Campo de busca com o rótulo em cima. `unidade` = [singular, plural], ex.: ["deputado", "deputados"].
+export function campoBusca(dados, {placeholder, unidade: [singular, plural]}) {
   const busca = Inputs.search(dados, {
     label: "Buscar",
     placeholder,
-    format: (n) => `${n.toLocaleString("pt-BR")} ${unidade}`
+    format: (n) => `${n.toLocaleString("pt-BR")} ${n === 1 ? singular : plural}`
   });
   busca.classList.add("busca");
   return busca;

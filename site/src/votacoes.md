@@ -45,7 +45,7 @@ const filtro = view(barraFiltros({
 const filtradas = votacoes
   .filter((d) => filtro.oQue === "Todos" || d.o_que === filtro.oQue)
   .filter((d) => filtro.assunto === "Todos" || d.temas.includes(filtro.assunto));
-const busca = view(campoBusca(filtradas, {placeholder: "Projeto ou palavra (ex.: PL 2338, PEC, saúde)", unidade: "votações"}));
+const busca = view(campoBusca(filtradas, {placeholder: "Projeto ou palavra (ex.: PL 2338, PEC, saúde)", unidade: ["votação", "votações"]}));
 ```
 
 Toque em uma votação para abrir o resumo completo.

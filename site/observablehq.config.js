@@ -12,12 +12,13 @@ function topo({path}) {
   const item = (href, texto) =>
     `<a href="${raiz}${href}" class="${path === "/" + href ? "ativo" : ""}">${texto}</a>`;
   return `<nav class="topo">
-    <a class="marca" href="${raiz}"><span class="marca-icone">◆</span> Projeto Congresso</a>
+    <a class="marca" href="${raiz}" aria-label="Projeto Congresso, início"><span class="marca-icone">◆</span><span class="marca-texto"> Projeto Congresso</span></a>
     <div class="menu">
       ${item("camara", "Câmara")}
       ${item("senado", "Senado")}
       ${item("votacoes", "Votações")}
-      ${item("metodologia", "Como funciona")}
+      ${item("emendas", "Emendas")}
+      ${item("metodologia", '<span class="longo">Como funciona</span><span class="curto">Método</span>')}
     </div>
   </nav>`;
 }
@@ -33,7 +34,7 @@ export default {
   header: topo,
   dynamicPaths: ids.deputados.map((id) => `/deputado/${id}`),
   footer:
-    '<div class="rodape">Dados: Câmara dos Deputados e Senado Federal (dados abertos). ' +
+    '<div class="rodape">Dados: Câmara dos Deputados, Senado Federal e Portal da Transparência (dados abertos). ' +
     'Os resultados são associações estatísticas, não prova de conduta individual. ' +
     '<a href="https://github.com/gustavoaguiar-cmd/projeto-congresso">Código aberto</a> · ' +
     '<a href="mailto:ceticonv@gmail.com">Contato</a></div>'

@@ -1,12 +1,16 @@
-"""Governismo de cada senador, por governo."""
+"""Governismo de cada senador, por governo, com a marca de quem está em exercício hoje."""
 
 import duckdb
-from _base import PAINEL
+from _base import PAINEL, SENADO
+
+hoje = SENADO / "senadores_em_exercicio.parquet"
+em_exercicio = f"g.senador_id IN (SELECT senador_id FROM '{hoje}')" if hoje.exists() else "false"
 
 duckdb.sql(f"""
-    SELECT nome, partido, uf, governo, pct_com_governo, votos_comparaveis,
-           ausencias, votos_secretos, amostra_pequena, senador_id
-    FROM '{PAINEL}/senado_governismo.parquet'
-    WHERE governo IS NOT NULL
-    ORDER BY governo, pct_com_governo DESC
+    SELECT g.nome, g.partido, g.uf, g.governo, g.pct_com_governo, g.votos_comparaveis,
+           g.ausencias, g.votos_secretos, g.amostra_pequena, g.senador_id,
+           {em_exercicio} AS em_exercicio
+    FROM '{PAINEL}/senado_governismo.parquet' g
+    WHERE g.governo IS NOT NULL
+    ORDER BY g.governo, g.pct_com_governo DESC
 """).to_csv("/dev/stdout")

@@ -70,7 +70,7 @@ const filtradas = linhas
   .filter((d) => filtro.assunto === "Todos" || d.temas.includes(filtro.assunto))
   .filter((d) => filtro.resultado === "Todos" || d.resultado === filtro.resultado)
   .filter((d) => filtro.oQue === "Todos" || d.o_que === filtro.oQue);
-const busca = view(campoBusca(filtradas, {placeholder: "Projeto ou palavra da ementa", unidade: "votos"}));
+const busca = view(campoBusca(filtradas, {placeholder: "Projeto ou palavra da ementa", unidade: ["voto", "votos"]}));
 ```
 
 Toque em uma votação para abrir o resumo. Verde: votou como o governo orientou. Vermelho: votou contra.
