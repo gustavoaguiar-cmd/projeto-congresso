@@ -342,6 +342,15 @@ def localizar_pagamentos(con: duckdb.DuckDBPyConnection, origem: str = "pagament
         FROM {saida} WHERE origem_local <> 'favorecido'
         GROUP BY 1, 2 ORDER BY 3 DESC LIMIT 15
     """).show(max_width=200)
+    # Os maiores intermediários pelo nome, e se a cidade deles bate com a da emenda.
+    con.sql(f"""
+        SELECT favorecido, natureza, origem_local,
+               round(100 * avg((upper(strip_accents(municipio_destino)) = upper(strip_accents(municipio_aplicacao)))::INT), 1)
+                   AS pct_mesma_cidade,
+               round(sum(valor) / 1e9, 2) AS bilhoes
+        FROM {saida} WHERE origem_local <> 'favorecido'
+        GROUP BY 1, 2, 3 ORDER BY 5 DESC LIMIT 12
+    """).show(max_width=220)
     # A divisão entre convênios não pode criar nem sumir com dinheiro.
     con.sql(f"""
         SELECT round(abs((SELECT sum(valor) FROM {origem}) - (SELECT sum(valor) FROM {saida})), 2)
