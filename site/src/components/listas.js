@@ -23,7 +23,7 @@ export function listaVotacoes(itens, {limite = 200, comVoto = false} = {}) {
         <b>${v.projetos ?? "—"}</b>
         <span class="o-que">${v.o_que}</span>
         ${comVoto
-          ? html`<span class="selo ${v.alin === "seguiu" ? "seguiu" : v.alin === "contrariou" ? "contrariou" : ""}">${v.voto?.startsWith("— ") ? v.voto.slice(2) : `${t("Votou")} ${t(v.voto)}`}</span>`
+          ? html`<span class="selo ${v.alin === "seguiu" ? "seguiu" : v.alin === "contrariou" ? "contrariou" : ""}">${v.voto == null ? t("Sem registro de voto") : v.voto.startsWith("— ") ? v.voto.slice(2) : `${t("Votou")} ${t(v.voto)}`}</span>`
           : html`<span class="selo">${fmt(v.votosSim)} ${t("Sim")} × ${fmt(v.votosNao)} ${t("Não")}</span>`}
       </summary>
       <div class="detalhe">

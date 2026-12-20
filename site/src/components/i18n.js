@@ -12,6 +12,7 @@ export const LOCALE = {pt: "pt-BR", en: "en-US", es: "es-ES"}[IDIOMA];
 const TEXTOS = {
   en: {
     "Copiar link": "Copy link",
+    "Sem registro de voto": "No vote recorded",
     "Link copiado.": "Link copied.",
     "Compartilhar": "Share",
     "Enviar no WhatsApp": "Send on WhatsApp",
@@ -83,6 +84,7 @@ const TEXTOS = {
   },
   es: {
     "Copiar link": "Copiar enlace",
+    "Sem registro de voto": "Sin registro de voto",
     "Link copiado.": "Enlace copiado.",
     "Compartilhar": "Compartir",
     "Enviar no WhatsApp": "Enviar por WhatsApp",

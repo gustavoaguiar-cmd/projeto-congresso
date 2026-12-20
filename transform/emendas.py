@@ -513,7 +513,8 @@ def main() -> None:
                sum(p.valor) FILTER (WHERE p.tipo_emenda ILIKE '%Finalidade Definida%') AS pago_finalidade_definida,
                count(DISTINCT (p.municipio_aplicacao, p.uf_aplicacao))
                    FILTER (WHERE p.municipio_aplicacao IS NOT NULL
-                           AND NOT starts_with(p.municipio_aplicacao, '(')) AS municipios_atendidos
+                           AND NOT starts_with(p.municipio_aplicacao, '(')
+                           AND NOT {SO_ESTADO}) AS municipios_atendidos
         FROM pagamentos_local p
         JOIN read_csv('{GOVERNOS}') gv
           ON p.mes BETWEEN gv.inicio::DATE AND coalesce(gv.fim::DATE, DATE '2099-12-31')
@@ -530,7 +531,11 @@ def main() -> None:
             WITH por_favorecido AS (
                 SELECT p.casa, p.parlamentar_id, gv.mandato AS governo,
                        p.uf_aplicacao AS uf,
-                       coalesce(nullif(trim(p.municipio_aplicacao), ''), '(estado, sem município)') AS municipio,
+                       -- Governo do estado e órgãos estaduais: o endereço é a capital, mas o
+                       -- dinheiro pode ir para qualquer lugar do estado.
+                       CASE WHEN {SO_ESTADO} THEN '(estado, sem município)'
+                            ELSE coalesce(nullif(trim(p.municipio_aplicacao), ''), '(estado, sem município)')
+                       END AS municipio,
                        p.favorecido,
                        sum(p.valor) AS total,
                        coalesce(sum(p.valor) FILTER (WHERE p.tipo_emenda ILIKE '%Especiais%'), 0) AS pix
