@@ -79,6 +79,31 @@ display(buscaDestino.length
 
 <p class="muted">Valor efetivamente pago (recebido pelo município, estado ou entidade), segundo o Portal da Transparência. "Emenda Pix" é a transferência especial, que cai direto no caixa do município ou do estado; "finalidade definida" vai para uma obra, serviço ou programa específico. Quando não há município, quem recebeu foi o próprio estado ou um órgão estadual. Quando o pagamento foi feito a quem opera ou executa a emenda (a Caixa e o Banco do Brasil, que repassam o dinheiro de convênios, um órgão federal ou uma empresa que vendeu um produto ou serviço), o endereço de quem recebeu não é onde o dinheiro foi aplicado: o município mostrado é o do convênio ou o indicado na própria emenda. A coluna "Quem recebeu" mostra quem foi pago.</p>
 
+<a id="eleicoes"></a>
+
+## Nas eleições
+
+```js
+const eleicoes = dep.eleicoes ?? [];
+const pctVotos = (a, b) => (b ? `${Math.round((100 * a) / b)}%` : "—");
+const resultadoTexto = (e) => (e.eleito ? "Reeleito" : e.resultado === "SUPLENTE" ? "Não reeleito (ficou como suplente)" : "Não reeleito");
+display(!eleicoes.length
+  ? html`<div class="vazio">Sem candidatura à reeleição para deputado federal em 2018, 2022 ou 2026 ligada a este nome.</div>`
+  : html`<div class="cartoes">${eleicoes.slice().reverse().map((e) => html`<div class="cartao">
+      <div class="numero" style="border:none;padding:0">
+        <div class="rotulo">Eleição de ${e.ano} · ${e.partido}</div>
+        <div class="valor">${resultadoTexto(e)}</div>
+      </div>
+      <p>${fmt(e.votos)} votos. Emendas pagas no mandato até a eleição: <b>${reais(e.emendas)}</b>. Fundo eleitoral da campanha: <b>${reais(e.fefc)}</b>. ${pctVotos(e.votos_onde_mandou, e.votos)} dos votos vieram de municípios para onde mandou emendas (${fmt(e.municipios_com_emenda)} municípios com emenda, ${fmt(e.municipios_com_voto)} com voto).</p>
+      ${e.municipios.length ? tabelaParlamentares(e.municipios.map(([nome, uf, endereco, votos, emendas]) =>
+          ({nome, uf, endereco, votos, emendas_txt: reais(emendas)})), [
+          ["nome", "Município"], ["votos", "Votos"], ["emendas_txt", "Emendas no mandato"]
+        ], {limite: 15, link: (d) => (d.endereco ? `/municipio/${d.endereco}` : null)}) : ""}
+    </div>`)}</div>`);
+```
+
+<p class="muted">Votos e fundo eleitoral segundo o TSE; emendas individuais pagas desde o começo da legislatura até o mês anterior à eleição (em 2018, só as de 2017 e 2018), segundo o Portal da Transparência. A tabela mostra os municípios onde teve mais votos. A relação entre emendas e votos vale nos dois sentidos e não prova que um causou o outro. <a href="../eleicoes">Fundo eleitoral e emendas</a>.</p>
+
 ## Como votou, projeto por projeto
 
 ```js

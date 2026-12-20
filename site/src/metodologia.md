@@ -69,3 +69,17 @@ A Câmara tem 513 cadeiras e o Senado, 81. Ao longo de um mandato, porém, mais 
 **Cota de cada Casa.** Dentro de cada Casa a cota individual é igual para todos. Desde 2023 (Emenda Constitucional 126/2022), 1,55% da receita corrente líquida vai para os 513 deputados e 0,45% para os 81 senadores, então a cota de um senador é maior.
 
 **Limites.** É associação estatística, não prova de troca de voto nem de conduta individual. As emendas individuais são obrigatórias desde 2015; o governo tem influência sobre o ritmo dos pagamentos, mas o momento também depende de regras do orçamento, do tipo de emenda e de quem recebe. Emendas de bancada, comissão e relator entram nos totais por estado, mas não no cruzamento com votos, porque a fonte não diz qual parlamentar indicou cada valor.
+
+## Fundo eleitoral e eleições
+
+**De onde vêm os dados.** Do TSE (dados abertos): a lista de candidatos a deputado federal, os votos de cada um por município e a prestação de contas das campanhas, nas eleições de 2018, 2022 e 2026. O fundo eleitoral é o Fundo Especial de Financiamento de Campanha (FEFC): somamos todas as receitas de cada candidato que o TSE registra como vindas desse fundo, inclusive as repassadas por outros candidatos.
+
+**Quem tentou a reeleição.** É quem exerceu o mandato na legislatura que terminava (titular ou suplente) e se candidatou de novo a deputado federal. A Câmara não publica o CPF no cadastro dos deputados, então a ligação com a candidatura é pelo nome civil no mesmo estado e, se não der, pelo nome de urna; se mais de uma pessoa servir, fica sem ligação. Quem foi para outro cargo (senador, governador) não entra.
+
+**Emendas do mandato.** As emendas individuais pagas a cada deputado do começo da legislatura (fevereiro) até o mês anterior à eleição. Para 2018, entram as emendas pagas a partir de janeiro de 2017, os dois últimos anos do mandato. Somar emendas e fundo eleitoral mostra os recursos com que cada um contou, mas são dinheiros diferentes: a emenda vai para o município ou a entidade, não para o deputado.
+
+**Os modelos.** Para a chance de se eleger: um modelo de probabilidade linear em que cada candidato é uma linha (eleito ou não), com efeitos fixos de estado e de partido em cada eleição e erro-padrão agrupado por partido. Entre quem tentou a reeleição, as variáveis são as emendas pagas no mandato e o fundo eleitoral, em R$ milhões. Como suplentes ficam menos tempo no cargo, recebem menos emendas e se reelegem menos, refazemos a conta só com os titulares eleitos na eleição anterior.
+
+**Onde estão os votos.** Para cada deputado que tentou a reeleição, olhamos todos os municípios do estado dele: quantos votos teve em cada um e quanto mandou em emendas para lá. O modelo compara municípios do mesmo deputado e o mesmo município entre deputados (efeitos fixos de deputado e de município). O Distrito Federal fica de fora dessa parte, porque é um município só.
+
+**Limites.** Tudo é associação, não causa. Quem tem mais chance de ganhar também tende a receber mais fundo do partido; e o deputado manda emendas para onde já tem eleitores. Os números mostram padrões, não provam que dinheiro compra voto nem avaliam a conduta de ninguém.

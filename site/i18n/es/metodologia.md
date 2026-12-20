@@ -62,6 +62,20 @@ La Cámara tiene 513 escaños y el Senado, 81. A lo largo de un mandato, sin emb
 
 **Límites.** Es una asociación estadística, no prueba de intercambio de votos ni de conducta individual. Las enmiendas individuales son obligatorias desde 2015; el gobierno tiene influencia sobre el ritmo de los pagos, pero el momento también depende de reglas del presupuesto, del tipo de enmienda y de quién recibe. Las enmiendas de bancada, de comisión y de relator entran en los totales por estado, pero no en el cruce con los votos, porque la fuente no dice qué parlamentario indicó cada valor.
 
+## Fondo electoral y elecciones
+
+**De dónde vienen los datos.** Del Tribunal Superior Electoral (TSE), datos abiertos: la lista de candidatos a diputado federal, los votos de cada uno por municipio y la rendición de cuentas de las campañas, en las elecciones de 2018, 2022 y 2026. El fondo electoral es el Fondo Especial de Financiamiento de Campaña (FEFC): sumamos todos los ingresos de cada candidato que el TSE registra como provenientes de ese fondo, incluso los transferidos por otros candidatos.
+
+**Quién buscó la reelección.** Quien ejerció el mandato en la legislatura que terminaba (titular o suplente) y se presentó de nuevo a diputado federal. La Cámara no publica el CPF en el registro de los diputados, así que el vínculo con la candidatura es por el nombre civil en el mismo estado y, si no alcanza, por el nombre de urna; si más de una persona coincide, queda sin vínculo. Quien fue a otro cargo (senador, gobernador) no entra.
+
+**Enmiendas del mandato.** Las enmiendas individuales pagadas a cada diputado desde el inicio de la legislatura (febrero) hasta el mes anterior a la elección. Para 2018, entran las enmiendas pagadas desde enero de 2017, los dos últimos años del mandato. Sumar enmiendas y fondo electoral muestra los recursos con que contó cada uno, pero son dineros diferentes: la enmienda va al municipio o a la entidad, no al diputado.
+
+**Los modelos.** Para la probabilidad de ser elegido: un modelo de probabilidad lineal en que cada candidato es una fila (elegido o no), con efectos fijos de estado y de partido en cada elección y error estándar agrupado por partido. Entre quienes buscaron la reelección, las variables son las enmiendas pagadas en el mandato y el fondo electoral, en millones de reales. Como los suplentes pasan menos tiempo en el cargo, reciben menos enmiendas y se reeligen menos, rehacemos la cuenta solo con los titulares elegidos en la elección anterior.
+
+**Dónde están los votos.** Para cada diputado que buscó la reelección, miramos todos los municipios de su estado: cuántos votos tuvo en cada uno y cuánto envió en enmiendas allí. El modelo compara municipios del mismo diputado y el mismo municipio entre diputados (efectos fijos de diputado y de municipio). El Distrito Federal queda fuera de esta parte, porque es un solo municipio.
+
+**Límites.** Todo es asociación, no causa. Quien tiene más chance de ganar también tiende a recibir más fondo del partido; y el diputado envía enmiendas adonde ya tiene electores. Los números muestran patrones; no prueban que el dinero compre votos ni evalúan la conducta de nadie.
+
 ## Fuentes y licencia
 
 - [Datos abiertos de la Cámara de Diputados](https://dadosabertos.camara.leg.br)

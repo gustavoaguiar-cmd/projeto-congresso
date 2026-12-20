@@ -22,6 +22,7 @@ const governoAtual = resumo.governos.find((g) => g.atual) ?? resumo.governos.at(
     <a class="botao cheio" href="./camara">Ver os deputados</a>
     <a class="botao vazado" href="./emendas">Emendas e votos</a>
     <a class="botao vazado" href="./municipios">Quanto chegou à sua cidade</a>
+    <a class="botao vazado" href="./eleicoes">Fundo eleitoral e emendas</a>
     <a class="botao vazado" href="./votacoes">Ver as votações</a>
     <a class="botao vazado" href="./metodologia">Como funciona</a>
   </div>

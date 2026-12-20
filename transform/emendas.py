@@ -475,6 +475,30 @@ def localizar_pagamentos(con: duckdb.DuckDBPyConnection, origem: str = "pagament
     """).show()
 
 
+def exportar_mensal(con: duckdb.DuckDBPyConnection) -> None:
+    """Emendas individuais por parlamentar, mês e local de aplicação, desde o primeiro mês do Portal.
+
+    Para o estudo das eleições (transform/fundo_eleitoral.py), que soma o que foi pago
+    a cada deputado entre o começo do mandato e a eleição. `municipal` diz se o pagamento
+    conta para um município (as mesmas regras das páginas de município).
+    """
+    con.sql(f"""
+        COPY (
+            SELECT p.casa, p.parlamentar_id, p.mes, p.uf_aplicacao AS uf,
+                   trim(p.municipio_aplicacao) AS municipio,
+                   coalesce({LOCAL_DEFINIDO} AND NOT {SO_ESTADO}, FALSE) AS municipal,
+                   sum(p.valor) AS valor
+            FROM pagamentos_local p
+            GROUP BY ALL
+        ) TO '{PAINEL}/emendas_parlamentar_mes.parquet' (FORMAT parquet)
+    """)
+    print("\n=== Emendas individuais ligadas a parlamentar, por ano (R$ bilhões) ===")
+    con.sql(f"""
+        SELECT year(mes) AS ano, round(sum(valor) / 1e9, 2) AS bilhoes, count(DISTINCT parlamentar_id) AS parlamentares
+        FROM '{PAINEL}/emendas_parlamentar_mes.parquet' GROUP BY 1 ORDER BY 1
+    """).show()
+
+
 def main() -> None:
     PAINEL.mkdir(parents=True, exist_ok=True)
     con = duckdb.connect()
@@ -705,6 +729,7 @@ def main() -> None:
         ) TO '{PAINEL}/emendas_uf.parquet' (FORMAT parquet)
     """)
     exportar_municipios(con)
+    exportar_mensal(con)
 
 
     # 5. Para cada voto comparável de deputado: pago no mês anterior, no mês e no seguinte.

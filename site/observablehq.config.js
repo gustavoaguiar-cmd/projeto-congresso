@@ -16,21 +16,21 @@ const TEXTOS = {
   pt: {
     descricao: "Como cada deputado e senador vota e quanto recebe em emendas parlamentares, desde 2019. Dados oficiais, método aberto.",
     inicio: "Projeto Congresso, início",
-    menu: ["Câmara", "Senado", "Votações", "Emendas", "Como funciona", "Método", "Cidades"],
+    menu: ["Câmara", "Senado", "Votações", "Emendas", "Como funciona", "Método", "Cidades", "Eleições"],
     rodape: "Dados: Câmara dos Deputados, Senado Federal e Portal da Transparência (dados abertos). Os resultados são associações estatísticas, não prova de conduta individual.",
     sobre: "Sobre o projeto e doações", codigo: "Código aberto", contato: "Contato", idioma: "Idioma"
   },
   en: {
     descricao: "How each Brazilian deputy and senator votes and how much they receive in budget amendments, since 2019. Official data, open method.",
     inicio: "Projeto Congresso, home",
-    menu: ["Chamber", "Senate", "Votes", "Amendments", "How it works", "Method", "Cities"],
+    menu: ["Chamber", "Senate", "Votes", "Amendments", "How it works", "Method", "Cities", "Elections"],
     rodape: "Data: Chamber of Deputies, Federal Senate and Transparency Portal (open data). The results are statistical associations, not proof of individual conduct.",
     sobre: "About and donations", codigo: "Open source", contato: "Contact", idioma: "Language"
   },
   es: {
     descricao: "Cómo vota cada diputado y senador de Brasil y cuánto recibe en enmiendas parlamentarias, desde 2019. Datos oficiales, método abierto.",
     inicio: "Projeto Congresso, inicio",
-    menu: ["Cámara", "Senado", "Votaciones", "Enmiendas", "Cómo funciona", "Método", "Ciudades"],
+    menu: ["Cámara", "Senado", "Votaciones", "Enmiendas", "Cómo funciona", "Método", "Ciudades", "Elecciones"],
     rodape: "Datos: Cámara de Diputados, Senado Federal y Portal de la Transparencia (datos abiertos). Los resultados son asociaciones estadísticas, no prueba de conducta individual.",
     sobre: "Sobre el proyecto y donaciones", codigo: "Código abierto", contato: "Contacto", idioma: "Idioma"
   }
@@ -135,6 +135,7 @@ function topo({path}) {
       ${item("votacoes", t.menu[2])}
       ${item("emendas", t.menu[3])}
       ${item("municipios", t.menu[6])}
+      ${item("eleicoes", t.menu[7])}
       ${item("metodologia", `<span class="longo">${t.menu[4]}</span><span class="curto">${t.menu[5]}</span>`)}
     </div>
     <div class="idiomas" aria-label="${t.idioma}">${troca}</div>

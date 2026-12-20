@@ -62,6 +62,20 @@ The Chamber has 513 seats and the Senate 81. Over a term, however, more people h
 
 **Limits.** This is a statistical association, not proof of vote trading or of individual conduct. Individual amendments have been mandatory since 2015; the government has influence over the pace of payments, but timing also depends on budget rules, the type of amendment and the recipient. State caucus, committee and rapporteur amendments are included in the state totals, but not in the comparison with votes, because the source does not say which legislator directed each amount.
 
+## Campaign fund and elections
+
+**Data sources.** From the Superior Electoral Court (TSE) open data: the list of federal deputy candidates, each candidate's votes by municipality and the campaign finance reports, for the 2018, 2022 and 2026 elections. The campaign fund is the Special Campaign Financing Fund (FEFC): we add up all of each candidate's revenue that the TSE records as coming from this fund, including transfers from other candidates.
+
+**Who ran for re-election.** Anyone who held the seat in the legislature that was ending (full member or alternate) and ran again for federal deputy. The Chamber does not publish CPF numbers in the deputies' registry, so the link to the candidacy is by civil name within the same state and, failing that, by ballot name; if more than one person matches, no link is made. Those who ran for another office (senator, governor) are not included.
+
+**Amendments during the term.** The individual amendments paid for each deputy from the start of the legislature (February) to the month before the election. For 2018, amendments paid from January 2017 are included, the last two years of the term. Adding amendments and campaign fund shows the resources each one could count on, but they are different kinds of money: an amendment goes to the municipality or organization, not to the deputy.
+
+**The models.** For the chance of being elected: a linear probability model in which each candidate is a row (elected or not), with state and party fixed effects for each election and standard errors clustered by party. Among those who ran for re-election, the variables are the amendments paid during the term and the campaign fund, in R$ millions. Because alternates stay in office for less time, receive fewer amendments and are re-elected less often, we redo the calculation with only the full members elected in the previous election.
+
+**Where the votes are.** For each deputy who ran for re-election, we look at every municipality in their state: how many votes they got in each and how much they sent there in amendments. The model compares municipalities of the same deputy and the same municipality across deputies (deputy and municipality fixed effects). The Federal District is left out of this part, because it is a single municipality.
+
+**Limits.** All of this is association, not cause. Those with better chances of winning also tend to get more money from their party; and deputies send amendments to where they already have voters. The numbers show patterns; they do not prove that money buys votes or assess anyone's conduct.
+
 ## Sources and license
 
 - [Chamber of Deputies open data](https://dadosabertos.camara.leg.br)

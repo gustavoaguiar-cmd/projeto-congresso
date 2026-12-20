@@ -48,8 +48,14 @@ def test_soma_fundo_e_liga_deputado_pelo_cpf(tmp_path, monkeypatch):
                               ('https://x.invalid/deputados/88', NULL, 'Teste Dois'),
                               ('https://x.invalid/deputados/99', NULL, 'Teste Dois'))
          t(uri, cpf, nomeCivil)""").to_parquet(str(camara / "deputados_cadastro.parquet"))
-    q("""SELECT 'camara' AS casa, 77::BIGINT AS parlamentar_id, 'bolsonaro-2019' AS governo, 2e6 AS total_pago""").to_parquet(
-        str(painel / "emendas_parlamentar.parquet"))
+    # Emendas de 77: só entra o que foi pago entre fevereiro de 2019 e setembro de 2022.
+    q("""SELECT * FROM (VALUES
+            ('camara', 77::BIGINT, DATE '2019-01-01', 'ES', 'VITÓRIA', TRUE, 5e6),
+            ('camara', 77::BIGINT, DATE '2020-05-01', 'ES', 'VITÓRIA', TRUE, 1.5e6),
+            ('camara', 77::BIGINT, DATE '2022-09-01', 'ES', 'SERRA', TRUE, 0.5e6),
+            ('camara', 77::BIGINT, DATE '2022-11-01', 'ES', 'SERRA', TRUE, 9e6)
+         ) t(casa, parlamentar_id, mes, uf, municipio, municipal, valor)""").to_parquet(
+        str(painel / "emendas_parlamentar_mes.parquet"))
     con = duckdb.connect()
     assert fe.carregar(con) == [2022]
     linhas = con.sql("""

@@ -10,6 +10,7 @@ import zipfile
 
 import duckdb
 from _base import GOVERNOS, PAINEL
+from _eleicoes import eleicoes_de
 from _emendas import emendas_de
 
 # Ordem cronológica dos governos, para o mais recente ficar por último.
@@ -42,6 +43,9 @@ for dep_id, lista in votos:
 for dep_id, emendas in emendas_de("camara").items():
     if dep_id in deputados:
         deputados[dep_id]["emendas"] = emendas
+for dep_id, eleicoes in eleicoes_de().items():
+    if dep_id in deputados:
+        deputados[dep_id]["eleicoes"] = eleicoes
 
 saida = io.BytesIO()
 with zipfile.ZipFile(saida, "w", zipfile.ZIP_DEFLATED) as arquivo:
