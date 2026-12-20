@@ -72,3 +72,31 @@ def test_codigo_pix_publicado_e_valido():
     codigo = Path("seeds/pix.txt").read_text().strip()
     assert crc16(codigo[:-4]) == codigo[-4:]
     assert "contato@projetocongresso.com.br" in codigo
+
+
+def test_ibge_le_a_coluna_do_lugar_e_nao_a_do_nivel(tmp_path, monkeypatch):
+    """O SIDRA traz "NC" (nível territorial) antes de "D1C" (o código do município)."""
+    import json
+
+    import duckdb
+
+    import coleta.ibge as ci
+
+    monkeypatch.setattr(ci, "PASTA_BRUTO", tmp_path)
+    linhas = [
+        {"NC": "Nível Territorial (Código)", "NN": "Nível Territorial", "MC": "Unidade de Medida (Código)",
+         "MN": "Unidade de Medida", "V": "Valor", "D1C": "Município (Código)", "D1N": "Município",
+         "D2C": "Ano (Código)", "D2N": "Ano", "D3C": "Variável (Código)", "D3N": "Variável"},
+        {"NC": "6", "NN": "Município", "MC": "45", "MN": "Pessoas", "V": "322869", "D1C": "3205309",
+         "D1N": "Vitória - ES", "D2C": "2024", "D2N": "2024", "D3C": "9324", "D3N": "População"},
+        {"NC": "6", "NN": "Município", "MC": "45", "MN": "Pessoas", "V": "190000", "D1C": "3201209",
+         "D1N": "Cachoeiro de Itapemirim - ES", "D2C": "2024", "D2N": "2024", "D3C": "9324", "D3N": "População"},
+    ]
+    bruto = tmp_path / "populacao_municipio.json"
+    bruto.write_text(json.dumps(linhas, ensure_ascii=False))
+    destino = tmp_path / "populacao_municipio.parquet"
+    assert ci.converter(bruto, destino) == 2
+    assert duckdb.sql(f"SELECT codigo_ibge, nome, ano, populacao FROM '{destino}' ORDER BY 1").fetchall() == [
+        (3201209, "Cachoeiro de Itapemirim - ES", 2024, 190000),
+        (3205309, "Vitória - ES", 2024, 322869),
+    ]

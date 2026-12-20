@@ -41,12 +41,17 @@ def converter(bruto: Path, parquet: Path) -> int:
     linhas = json.loads(bruto.read_text())
     cabecalho, dados = linhas[0], linhas[1:]
     # Acha as colunas pelo nome do cabeçalho, não pela posição.
+    # As colunas de dimensão são D1C, D2C...; "NC" é o nível territorial (o mesmo número em
+    # todas as linhas) e "MC" a unidade de medida: não servem.
     col_local = next(
         k for k, v in cabecalho.items()
-        if k.endswith("C") and "(Código)" in v and not v.startswith(("Variável", "Ano", "Unidade de Medida"))
+        if k.startswith("D") and k.endswith("C") and "(Código)" in v
+        and not v.startswith(("Variável", "Ano", "Unidade de Medida", "Nível"))
     )
     col_nome = col_local[:-1] + "N"
     col_ano = next(k for k, v in cabecalho.items() if k.endswith("N") and v == "Ano")
+    if len({d[col_local] for d in dados}) < len(dados) / 2:
+        raise SystemExit(f"{bruto.name}: a coluna {col_local} não identifica os lugares; o SIDRA mudou o formato?")
     registros = [
         {"codigo_ibge": int(d[col_local]), "nome": d[col_nome], "ano": int(d[col_ano]), "populacao": int(d["V"])}
         for d in dados if d.get("V", "").isdigit()
