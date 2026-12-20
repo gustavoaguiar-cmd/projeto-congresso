@@ -27,7 +27,7 @@ from pathlib import Path
 import duckdb
 import pyfixest as pf
 
-from transform.municipios import cadastro, ligar
+from transform.municipios import CHAVE, cadastro, ligar
 
 TSE = Path("data/raw/tse")
 CAMARA = Path("data/parquet/camara")
@@ -68,24 +68,53 @@ def carregar(con: duckdb.DuckDBPyConnection) -> list[int]:
             ) r USING (sq_candidato)
         """)
     con.sql("CREATE OR REPLACE TABLE cand AS " + " UNION ALL BY NAME ".join(partes))
-    # Quem era deputado na legislatura que terminava: pelo CPF do cadastro da Câmara.
+    # Quem era deputado na legislatura que terminava. A ligação com a candidatura é, nesta ordem:
+    # pelo CPF (quando a Câmara publica), pelo nome civil no mesmo estado, pelo nome de urna
+    # no mesmo estado. Cada candidatura fica com uma ligação só, e cada deputado com uma candidatura só.
     legislaturas = ", ".join(f"({a}, {leg}, {repr(gov) if gov else 'NULL'})" for a, (leg, gov) in ELEICOES.items())
+    chave = CHAVE.format
     con.sql(f"""
-        CREATE OR REPLACE TABLE deputados_cpf AS
-        SELECT DISTINCT e.ano, l.id::BIGINT AS deputado_id, lpad(regexp_replace(c.cpf::VARCHAR, '\\D', '', 'g'), 11, '0') AS cpf,
-               e.governo
+        CREATE OR REPLACE TABLE deputados AS
+        SELECT DISTINCT e.ano, l.id::BIGINT AS deputado_id, l.siglaUf AS uf, e.governo,
+               nullif(lpad(regexp_replace(coalesce(c.cpf::VARCHAR, ''), '\\D', '', 'g'), 11, '0'), '00000000000') AS cpf,
+               {chave('l.nome')} AS chave_nome, {chave('c.nomeCivil')} AS chave_civil
         FROM '{CAMARA}/deputados_legislaturas.parquet' l
         JOIN (VALUES {legislaturas}) e(ano, legislatura, governo) ON e.legislatura = l.idLegislatura
-        JOIN '{CAMARA}/deputados_cadastro.parquet' c ON regexp_extract(c.uri, '(\\d+)$', 1)::BIGINT = l.id::BIGINT
-        WHERE c.cpf IS NOT NULL
+        LEFT JOIN '{CAMARA}/deputados_cadastro.parquet' c
+               ON regexp_extract(c.uri, '(\\d+)$', 1)::BIGINT = l.id::BIGINT
+    """)
+    con.sql(f"""
+        CREATE OR REPLACE TABLE ligacao AS
+        WITH candidatos AS (
+            SELECT ano, sq_candidato, uf,
+                   nullif(lpad(regexp_replace(coalesce(cpf, ''), '\\D', '', 'g'), 11, '0'), '00000000000') AS cpf,
+                   {chave('nome')} AS chave_civil, {chave('nome_urna')} AS chave_urna
+            FROM cand
+        ),
+        possiveis AS (
+            SELECT c.ano, c.sq_candidato, d.deputado_id, d.governo, 1 AS prioridade, 'cpf' AS metodo
+            FROM candidatos c JOIN deputados d ON d.ano = c.ano AND d.cpf = c.cpf AND length(c.cpf) = 11
+            UNION ALL
+            SELECT c.ano, c.sq_candidato, d.deputado_id, d.governo, 2, 'nome civil'
+            FROM candidatos c JOIN deputados d ON d.ano = c.ano AND d.uf = c.uf AND d.chave_civil = c.chave_civil
+            UNION ALL
+            SELECT c.ano, c.sq_candidato, d.deputado_id, d.governo, 3, 'nome de urna'
+            FROM candidatos c JOIN deputados d ON d.ano = c.ano AND d.uf = c.uf AND d.chave_nome = c.chave_urna
+        ),
+        melhor AS (
+            SELECT * FROM possiveis
+            QUALIFY row_number() OVER (PARTITION BY ano, sq_candidato ORDER BY prioridade) = 1
+                AND count(DISTINCT deputado_id) OVER (PARTITION BY ano, sq_candidato, prioridade) = 1
+        )
+        SELECT * FROM melhor
+        QUALIFY count(*) OVER (PARTITION BY ano, deputado_id) = 1
     """)
     con.sql(f"""
         CREATE OR REPLACE TABLE cand AS
         SELECT c.*, {ELEITO} AS eleito, d.deputado_id, d.deputado_id IS NOT NULL AS deputado_no_mandato,
                coalesce(e.total_pago, 0) AS emendas_mandato
         FROM cand c
-        LEFT JOIN deputados_cpf d
-               ON d.ano = c.ano AND d.cpf = lpad(regexp_replace(c.cpf, '\\D', '', 'g'), 11, '0')
+        LEFT JOIN ligacao d ON d.ano = c.ano AND d.sq_candidato = c.sq_candidato
         LEFT JOIN (
             SELECT parlamentar_id, governo, sum(total_pago) AS total_pago
             FROM '{PAINEL}/emendas_parlamentar.parquet' WHERE casa = 'camara' GROUP BY 1, 2
@@ -106,11 +135,15 @@ def resumo(con: duckdb.DuckDBPyConnection) -> None:
                round(100 * sum(fefc) / nullif(sum(receita), 0), 1) AS pct_fefc_na_receita
         FROM cand GROUP BY 1 ORDER BY 1
     """).show()
-    print("Conferência: eleitos por eleição devem ser 513; deputados no mandato ligados pelo CPF:")
+    print("Conferência: eleitos devem ser 513; deputados da legislatura ligados a uma candidatura a deputado federal:")
     con.sql("""
-        SELECT ano, count(DISTINCT deputado_id) AS ligados,
-               (SELECT count(DISTINCT deputado_id) FROM deputados_cpf d WHERE d.ano = c.ano) AS no_mandato
-        FROM cand c GROUP BY 1 ORDER BY 1
+        SELECT d.ano, count(DISTINCT d.deputado_id) AS deputados_na_legislatura,
+               count(DISTINCT l.deputado_id) AS ligados,
+               count(DISTINCT l.deputado_id) FILTER (WHERE l.metodo = 'cpf') AS pelo_cpf,
+               count(DISTINCT l.deputado_id) FILTER (WHERE l.metodo = 'nome civil') AS pelo_nome_civil,
+               count(DISTINCT l.deputado_id) FILTER (WHERE l.metodo = 'nome de urna') AS pelo_nome_de_urna
+        FROM deputados d LEFT JOIN ligacao l USING (ano, deputado_id)
+        GROUP BY 1 ORDER BY 1
     """).show()
 
     print("\n=== Taxa de eleição por faixa de fundo eleitoral (quintis dentro do estado, só quem teve voto) ===")
@@ -255,6 +288,9 @@ def regional(con: duckdb.DuckDBPyConnection) -> dict:
         FROM regiao WHERE uf <> 'DF'
     """).df()
     resultado = {}
+    if dados.empty:
+        print("Sem deputados ligados: modelo regional não rodou")
+        return resultado
     print("Modelo: votos no município ~ emendas do deputado para o município | deputado + município")
     for nome, formula in {
         "log(votos) ~ log(emendas)": "log_votos ~ log_emendas | candidato + municipio",

@@ -41,9 +41,13 @@ def test_soma_fundo_e_liga_deputado_pelo_cpf(tmp_path, monkeypatch):
             ('2', 'FUNDO PARTIDARIO', 'Recursos de partido político', 'FINANCEIRO', 200.0, 1::BIGINT)
          ) t(sq_candidato, fonte, origem, natureza, valor, lancamentos)
       """).to_parquet(str(tse / "2022" / "receitas.parquet"))
-    q("SELECT 77 AS id, 56 AS idLegislatura").to_parquet(str(camara / "deputados_legislaturas.parquet"))
-    q("""SELECT 'https://x.invalid/deputados/77' AS uri, 12345678::BIGINT AS cpf""").to_parquet(
-        str(camara / "deputados_cadastro.parquet"))
+    # 77 se liga pelo CPF; 88 (sem CPF publicado) pelo nome civil no mesmo estado; 99 é de outro estado.
+    q("""SELECT * FROM (VALUES (77, 'Um', 'ES', 56), (88, 'Dois', 'ES', 56), (99, 'Dois', 'RJ', 56))
+         t(id, nome, siglaUf, idLegislatura)""").to_parquet(str(camara / "deputados_legislaturas.parquet"))
+    q("""SELECT * FROM (VALUES ('https://x.invalid/deputados/77', 12345678::BIGINT, 'Outro Nome'),
+                              ('https://x.invalid/deputados/88', NULL, 'Teste Dois'),
+                              ('https://x.invalid/deputados/99', NULL, 'Teste Dois'))
+         t(uri, cpf, nomeCivil)""").to_parquet(str(camara / "deputados_cadastro.parquet"))
     q("""SELECT 'camara' AS casa, 77::BIGINT AS parlamentar_id, 'bolsonaro-2019' AS governo, 2e6 AS total_pago""").to_parquet(
         str(painel / "emendas_parlamentar.parquet"))
     con = duckdb.connect()
@@ -54,5 +58,5 @@ def test_soma_fundo_e_liga_deputado_pelo_cpf(tmp_path, monkeypatch):
     """).fetchall()
     assert linhas == [
         ("1", 150, 1000.0, 0.0, 1500.0, True, 77, 2e6),
-        ("2", 30, 0.0, 200.0, 200.0, False, None, 0.0),
+        ("2", 30, 0.0, 200.0, 200.0, False, 88, 0.0),
     ]
