@@ -30,6 +30,11 @@ IBGE = Path("data/parquet/ibge/populacao_municipio.parquet")
 NOMES = "seeds/municipios_nomes.csv"
 GOVERNOS = "seeds/governos.csv"
 
+# Código IBGE do estado -> sigla.
+UF_IBGE = {11: "RO", 12: "AC", 13: "AM", 14: "RR", 15: "PA", 16: "AP", 17: "TO", 21: "MA", 22: "PI",
+           23: "CE", 24: "RN", 25: "PB", 26: "PE", 27: "AL", 28: "SE", 29: "BA", 31: "MG", 32: "ES",
+           33: "RJ", 35: "SP", 41: "PR", 42: "SC", 43: "RS", 50: "MS", 51: "MT", 52: "GO", 53: "DF"}
+
 # O mesmo nome "achatado" dos dois lados: 'Santa Bárbara d'Oeste' e 'SANTA BARBARA D OESTE' -> 'SANTABARBARADOESTE'.
 CHAVE = "regexp_replace(upper(strip_accents({})), '[^A-Z]', '', 'g')"
 
@@ -52,18 +57,20 @@ def slug(nome: str) -> str:
 
 def cadastro(con: duckdb.DuckDBPyConnection, ibge: Path = IBGE) -> None:
     """Tabela `cadastro`: código, UF, nome oficial, endereço, população e a chave de ligação."""
-    # O SIDRA escreve "Vitória - ES": o nome é tudo antes do último " - ".
+    # O estado vem dos dois primeiros dígitos do código do IBGE (35 = SP). O nome pode vir
+    # com o estado no fim ("Vitória - ES" ou "Vitória (ES)"): essa parte sai.
+    siglas = ", ".join(f"({c}, '{u}')" for c, u in UF_IBGE.items())
     con.sql(f"""
         CREATE OR REPLACE TABLE cadastro AS
-        SELECT codigo_ibge,
-               regexp_extract(nome, ' - ([A-Z]{{2}})$', 1) AS uf,
-               regexp_replace(nome, ' - [A-Z]{{2}}$', '') AS nome,
-               populacao, ano AS ano_populacao
-        FROM '{ibge}'
+        SELECT p.codigo_ibge, u.sigla AS uf,
+               trim(regexp_replace(p.nome, '\\s*(-\\s*[A-Z]{{2}}|\\([A-Z]{{2}}\\))\\s*$', '')) AS nome,
+               p.populacao, p.ano AS ano_populacao
+        FROM '{ibge}' p
+        JOIN (VALUES {siglas}) u(codigo, sigla) ON u.codigo = p.codigo_ibge // 100000
     """)
-    sem_uf = con.sql("SELECT count(*) FILTER (WHERE uf = ''), count(*) FROM cadastro").fetchall()[0]
-    if sem_uf[0] > sem_uf[1] / 2:
-        raise SystemExit("O IBGE mudou o formato do nome ('Município - UF'): ajuste transform/municipios.py")
+    sem_uf = con.sql(f"SELECT (SELECT count(*) FROM '{ibge}') - count(*) FROM cadastro").fetchall()[0][0]
+    if sem_uf:
+        print(f"Aviso: {sem_uf} municípios do IBGE sem estado reconhecido pelo código", file=sys.stderr)
     con.create_function("slug", slug, ["VARCHAR"], "VARCHAR")
     con.sql(f"""
         ALTER TABLE cadastro ADD COLUMN slug VARCHAR;
@@ -159,6 +166,7 @@ def main() -> None:
         return
     con = duckdb.connect()
     cadastro(con)
+    print("Exemplos do cadastro do IBGE:", con.sql("SELECT uf, nome, slug FROM cadastro ORDER BY codigo_ibge LIMIT 3").fetchall())
     montar(con)
     n = con.sql(f"SELECT count(*), count(*) FILTER (WHERE total > 0) FROM '{PAINEL}/municipios.parquet'").fetchall()[0]
     print(f"municipios.parquet: {n[0]} municípios, {n[1]} com emendas pagas")

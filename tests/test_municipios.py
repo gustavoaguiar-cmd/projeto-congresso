@@ -18,10 +18,10 @@ def test_liga_nomes_e_soma_por_municipio(tmp_path):
     duckdb.sql("""
         SELECT * FROM (VALUES
             (3205309, 'Vitória - ES', 2024, 300000),
-            (3201209, 'Cachoeiro de Itapemirim - ES', 2024, 200000),
+            (3201209, 'Cachoeiro de Itapemirim (ES)', 2024, 200000),
             (3515004, 'Embu das Artes - SP', 2024, 250000),
             (3545803, 'Santa Bárbara d''Oeste - SP', 2024, 190000),
-            (3550308, 'São Paulo - SP', 2024, 11000000)
+            (3550308, 'São Paulo', 2024, 11000000)
         ) t(codigo_ibge, nome, ano, populacao)
     """).to_parquet(str(ibge))
     duckdb.sql("""
