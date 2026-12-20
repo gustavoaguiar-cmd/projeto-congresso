@@ -273,6 +273,39 @@ def exportar_municipios(con: duckdb.DuckDBPyConnection) -> None:
             HAVING sum(p.valor) > 0
         ) TO '{PAINEL}/emendas_municipio_parlamentar_bruto.parquet' (FORMAT parquet)
     """)
+    # Conferência: emendas individuais aplicadas fora do estado do parlamentar, por quem recebeu.
+    print("\n=== Emendas individuais em município de outro estado que não o do parlamentar ===")
+    con.sql(f"""
+        WITH uf_parl AS (
+            SELECT 'camara' AS casa, deputado_id AS id, any_value(uf) AS uf FROM '{PAINEL}/governismo.parquet' GROUP BY 2
+            UNION ALL
+            SELECT 'senado', senador_id, any_value(uf) FROM '{PAINEL}/senado_governismo.parquet' GROUP BY 2
+        ),
+        local_texto AS (
+            SELECT "Código da Emenda" AS codigo_emenda,
+                   string_agg(DISTINCT "Localidade de aplicação do recurso", ' | ') AS localidade
+            FROM '{EMENDAS}/emendas.parquet' GROUP BY 1
+        )
+        SELECT u.uf AS uf_parl, p.uf_aplicacao AS uf_ap, trim(p.municipio_aplicacao) AS municipio,
+               p.favorecido, p.natureza, p.origem_local, any_value(l.localidade) AS localidade_emenda,
+               count(DISTINCT p.parlamentar_id) AS parlamentares, round(sum(p.valor) / 1e6, 2) AS mi
+        FROM pagamentos_local p
+        JOIN uf_parl u ON u.casa = p.casa AND u.id = p.parlamentar_id
+        LEFT JOIN local_texto l USING (codigo_emenda)
+        WHERE {LOCAL_DEFINIDO} AND NOT {SO_ESTADO} AND p.uf_aplicacao <> u.uf
+        GROUP BY 1, 2, 3, 4, 5, 6 ORDER BY mi DESC LIMIT 40
+    """).show(max_width=260, max_col_width=60)
+    con.sql(f"""
+        WITH uf_parl AS (
+            SELECT 'camara' AS casa, deputado_id AS id, any_value(uf) AS uf FROM '{PAINEL}/governismo.parquet' GROUP BY 2
+            UNION ALL
+            SELECT 'senado', senador_id, any_value(uf) FROM '{PAINEL}/senado_governismo.parquet' GROUP BY 2
+        )
+        SELECT p.natureza, p.origem_local, round(sum(p.valor) / 1e6, 1) AS mi, count(DISTINCT p.favorecido) AS favorecidos
+        FROM pagamentos_local p JOIN uf_parl u ON u.casa = p.casa AND u.id = p.parlamentar_id
+        WHERE {LOCAL_DEFINIDO} AND NOT {SO_ESTADO} AND p.uf_aplicacao <> u.uf
+        GROUP BY 1, 2 ORDER BY mi DESC LIMIT 20
+    """).show(max_width=200)
     print("\n=== Pagamentos a órgãos estaduais (fora das páginas de município), R$ bilhões ===")
     con.sql(f"""
         SELECT round(sum(valor) FILTER (WHERE {SO_ESTADO}) / 1e9, 2) AS estaduais,
