@@ -7,6 +7,7 @@ import {alinhamento, explicar, rotuloGoverno, fmt, t} from "../components/glossa
 import {listaVotacoes, tabelaParlamentares} from "../components/listas.js";
 import {barraFiltros, campoBusca} from "../components/filtros.js";
 import {resumoEmendas, reais} from "../components/emendas.js";
+import {compartilhar} from "../components/compartilhar.js";
 const sen = FileAttachment(`../data/senadores/${observable.params.id}.json`).json();
 const votacoes = FileAttachment("../data/senado_votacoes.json").json();
 const resumo = FileAttachment("../data/resumo.json").json();
@@ -28,6 +29,8 @@ const rotulo = (mandato) => rotuloGoverno(resumo.governos.find((g) => g.mandato 
 
 ${resumoEmendas(sen.emendas, rotulo)}
 
+${compartilhar(`${sen.nome}: como vota em relação ao governo e quanto foi pago nas emendas que indicou.`)}
+
 ## Votos com o governo
 
 <div class="cartoes">
@@ -46,8 +49,8 @@ ${sen.por_governo.map((g) => html`<div class="cartao">
 ## Para onde foi o dinheiro
 
 ```js
-const destinos = (sen.emendas?.destinos ?? []).map(([governo, uf, municipio, pix, finalidade, total, quem]) =>
-  ({governo, nome: t(municipio), uf, pix, finalidade, total, quem}));
+const destinos = (sen.emendas?.destinos ?? []).map(([governo, uf, municipio, pix, finalidade, total, quem, endereco]) =>
+  ({governo, nome: t(municipio), uf, pix, finalidade, total, quem, endereco}));
 const periodosDestino = [...new Set(destinos.map((d) => d.governo))];
 const periodoDestino = view(Inputs.radio(["Desde 2019", ...periodosDestino],
   {label: "Período", format: (g) => (g === "Desde 2019" ? g : rotulo(g)), value: "Desde 2019"}));
@@ -57,7 +60,7 @@ const periodoDestino = view(Inputs.radio(["Desde 2019", ...periodosDestino],
 // Soma os períodos quando "Desde 2019": um município aparece uma vez só.
 const agrupados = periodoDestino !== "Desde 2019"
   ? destinos.filter((d) => d.governo === periodoDestino)
-  : [...d3.rollup(destinos, (v) => ({nome: v[0].nome, uf: v[0].uf, pix: d3.sum(v, (d) => d.pix),
+  : [...d3.rollup(destinos, (v) => ({nome: v[0].nome, uf: v[0].uf, endereco: v[0].endereco, pix: d3.sum(v, (d) => d.pix),
       finalidade: d3.sum(v, (d) => d.finalidade), total: d3.sum(v, (d) => d.total),
       quem: [...new Set(v.flatMap((d) => (d.quem ? d.quem.split(" · ") : [])))].slice(0, 3).join(" · ")}), (d) => `${d.nome}|${d.uf}`).values()];
 const buscaDestino = view(campoBusca(agrupados.sort((a, b) => b.total - a.total),
@@ -68,7 +71,7 @@ const buscaDestino = view(campoBusca(agrupados.sort((a, b) => b.total - a.total)
 display(buscaDestino.length
   ? tabelaParlamentares(buscaDestino.map((d) => ({...d, total_txt: reais(d.total), pix_txt: reais(d.pix), fin_txt: reais(d.finalidade)})), [
       ["nome", "Município"], ["uf", "Estado"], ["total_txt", "Total pago"], ["pix_txt", "Emenda Pix"], ["fin_txt", "Finalidade definida"], ["quem", "Quem recebeu"]
-    ], {limite: 500})
+    ], {limite: 500, link: (d) => (d.endereco ? `/municipio/${d.endereco}` : null)})
   : html`<div class="vazio">${destinos.length ? "Nenhum município com esse nome." : "Sem pagamentos de emendas individuais ligados a este nome."}</div>`);
 ```
 

@@ -44,6 +44,7 @@ _DESTINOS_NOTA = (
 )
 
 _PAGINA_PARLAMENTAR = [
+    (": como vota em relação ao governo e quanto foi pago nas emendas que indicou.", ": how they vote relative to the government and how much was paid in the amendments they directed.", ": cómo vota en relación con el gobierno y cuánto se pagó en las enmiendas que indicó."),
     ("Para onde foi o dinheiro", "Where the money went", "Adónde fue el dinero"),
     ("Votos com o governo", "Votes with the government", "Votos con el gobierno"),
     ("Como votou, projeto por projeto", "How they voted, bill by bill", "Cómo votó, proyecto por proyecto"),
@@ -61,6 +62,7 @@ _PAGINA_PARLAMENTAR = [
 
 PAGINAS = {
     "index.md": [
+        ("Quanto chegou à sua cidade", "How much reached your city", "Cuánto llegó a su ciudad"),
         ("title: Início", "title: Home", "title: Inicio"),
         ("Como cada deputado e senador vota, e quanto recebe em emendas", "How each deputy and senator votes, and how much they get in budget amendments", "Cómo vota cada diputado y senador, y cuánto recibe en enmiendas"),
         ("Todos os votos nominais da Câmara e do Senado desde 2019, comparados com a orientação do governo e cruzados com as emendas parlamentares pagas a cada um. Dados oficiais, método aberto.",
@@ -190,6 +192,7 @@ PAGINAS = {
         *[p for p in _PAGINA_PARLAMENTAR if not p[0].startswith("Toque em uma votação")],
     ],
     "emendas.md": [
+        ("Quanto chegou à sua cidade →", "How much reached your city →", "Cuánto llegó a su ciudad →"),
         ("title: Emendas parlamentares", "title: Budget amendments", "title: Enmiendas parlamentarias"),
         ("# Emendas e votos", "# Amendments and votes", "# Enmiendas y votos"),
         ("Emenda parlamentar é o dinheiro do Orçamento da União que cada deputado e senador indica para um município, um estado ou uma entidade. Aqui você vê quanto foi pago a cada um e se os pagamentos andam junto com os votos a favor do governo.",
@@ -311,6 +314,22 @@ PAGINAS = {
         ("% do valor das emendas individuais ficou ligado a um parlamentar; o resto tem nome ambíguo ou não encontrado e fica de fora, para não atribuir dinheiro à pessoa errada)",
          "% of the value of individual amendments was linked to a legislator; the rest has an ambiguous or unmatched name and is left out, so as not to assign money to the wrong person)",
          "% del valor de las enmiendas individuales quedó vinculado a un parlamentario; el resto tiene nombre ambiguo o no encontrado y queda fuera, para no atribuir dinero a la persona equivocada)"),
+    ],
+    "municipios.md": [
+        ("title: Emendas por município", "title: Amendments by municipality", "title: Enmiendas por municipio"),
+        ("# Quanto chegou à sua cidade", "# How much reached your city", "# Cuánto llegó a su ciudad"),
+        ("Emendas parlamentares pagas desde 2019 em cada município do Brasil: o total, o valor por habitante e, na página de cada cidade, quem mandou o dinheiro e de que tipo de emenda.",
+         "Parliamentary budget amendments paid since 2019 in each Brazilian municipality: the total, the amount per inhabitant and, on each city's page, who sent the money and through which type of amendment.",
+         "Enmiendas parlamentarias pagadas desde 2019 en cada municipio de Brasil: el total, el valor por habitante y, en la página de cada ciudad, quién envió el dinero y con qué tipo de enmienda."),
+        ('"Por habitante"', '"Per inhabitant"', '"Por habitante"'),
+        ('{total: "Total pago", habitante: "Por habitante", nome: "Nome"}', '{total: "Total paid", habitante: "Per inhabitant", nome: "Name"}', '{total: "Total pagado", habitante: "Por habitante", nome: "Nombre"}'),
+        ("Nome da cidade", "City name", "Nombre de la ciudad"),
+        ('["município", "municípios"]', '["municipality", "municipalities"]', '["municipio", "municipios"]'),
+        ('`${d.posicao_uf}º de ${d.municipios_uf}`', '`${d.posicao_uf} of ${d.municipios_uf}`', '`${d.posicao_uf}.º de ${d.municipios_uf}`'),
+        ('"Posição no estado"', '"Rank in the state"', '"Posición en el estado"'),
+        ("Todas as emendas (individuais, de bancada, de comissão e de relator), pelo valor efetivamente pago no município, segundo o Portal da Transparência. Pagamentos ao governo do estado ou a órgãos estaduais não entram na conta das cidades. A posição no estado é pelo valor por habitante, com a estimativa de população mais recente do IBGE. As páginas de cada município estão em português.",
+         "All amendments (individual, state caucus, committee and rapporteur), by the amount actually paid in the municipality, according to the Transparency Portal. Payments to the state government or state agencies are not counted for cities. The rank in the state is by amount per inhabitant, using IBGE's latest population estimate. Each municipality's page is in Portuguese.",
+         "Todas las enmiendas (individuales, de bancada, de comisión y de relator), por el valor efectivamente pagado en el municipio, según el Portal de la Transparencia. Los pagos al gobierno del estado o a organismos estatales no entran en la cuenta de las ciudades. La posición en el estado es por valor por habitante, con la estimación de población más reciente del IBGE. Las páginas de cada municipio están en portugués."),
     ],
     "metodologia.md": [],
     "sobre.md": [],

@@ -192,3 +192,15 @@ a.cartao:hover { border-color: var(--primaria); }
 @media (max-width: 640px) { .topo .idiomas a { padding: 0.2rem 0.25rem; font-size: 0.72rem; } }
 
 .aviso { border-left: 4px solid #f59e0b; background: #fffbeb; padding: 0.7rem 1rem; border-radius: 0 10px 10px 0; max-width: 70ch; }
+
+/* Compartilhar (WhatsApp, menu do celular, copiar link) */
+.compartilhar { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; margin: -0.5rem 0 1.5rem; }
+.compartilhar button.botao { font: inherit; cursor: pointer; }
+.compartilhar-aviso { font-size: 0.85rem; color: var(--tinta-suave); }
+
+/* Página de município: um tipo de emenda por linha, com a barra do valor */
+.barras-tipo { display: grid; gap: 0.8rem; margin: 0.5rem 0 1rem; max-width: 720px; }
+.barra-tipo-texto { display: flex; justify-content: space-between; gap: 1rem; font-size: 0.95rem; margin-bottom: 0.25rem; }
+.barra-tipo-texto b { white-space: nowrap; }
+.compartilhar .botao.vazado { color: var(--primaria); border-color: var(--primaria); background: #fff; }
+.barra-tipo .barra { margin: 0; }

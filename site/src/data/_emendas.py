@@ -3,11 +3,16 @@
 from collections import defaultdict
 
 import duckdb
-from _base import GOVERNOS, PAINEL
+from _base import GOVERNOS, PAINEL, RAIZ
+
+# Mesma ligação de nomes de transform/municipios.py: liga o destino à página do município.
+CHAVE = "regexp_replace(upper(strip_accents({})), '[^A-Z]', '', 'g')"
 
 
 def emendas_de(casa: str) -> dict:
-    """{id: {"por_governo": [...], "destinos": [[governo, uf, município, pix, finalidade, total, quem recebeu], ...]}}.
+    """{id: {"por_governo": [...], "destinos": [[governo, uf, município, pix, finalidade, total, quem recebeu, página], ...]}}.
+
+    "página" é o endereço da página do município ("es/vitoria"), ou "" quando não há.
 
     Valores em R$, arredondados ao real. Se as emendas ainda não foram processadas, devolve vazio.
     """
@@ -28,13 +33,29 @@ def emendas_de(casa: str) -> dict:
     for item in saida.values():
         item["por_governo"].sort(key=lambda g: ordem.get(g["governo"], 99))
     if destinos.exists():
+        municipios = PAINEL / "municipios.parquet"
+        nomes = RAIZ / "seeds" / "municipios_nomes.csv"
+        if municipios.exists():
+            ligados = f"""
+                SELECT d.*, coalesce(lower(m.uf) || '/' || m.slug, '') AS endereco
+                FROM d
+                LEFT JOIN read_csv('{nomes}', all_varchar = true) a
+                       ON a.uf = d.uf AND {CHAVE.format('a.nome_portal')} = {CHAVE.format('d.municipio')}
+                LEFT JOIN '{municipios}' m
+                       ON m.uf = d.uf AND {CHAVE.format('m.nome')} = {CHAVE.format('coalesce(a.nome_ibge, d.municipio)')}
+            """
+        else:
+            ligados = "SELECT d.*, '' AS endereco FROM d"
         for pid, lista in duckdb.sql(f"""
+            WITH d AS (SELECT * FROM '{destinos}' WHERE casa = '{casa}'),
+            ligados AS ({ligados})
             SELECT parlamentar_id,
                    list([governo, uf, municipio, round(pix)::VARCHAR, round(finalidade)::VARCHAR,
-                         round(total)::VARCHAR, coalesce(favorecidos, '')] ORDER BY total DESC)
-            FROM '{destinos}' WHERE casa = '{casa}'
+                         round(total)::VARCHAR, coalesce(favorecidos, ''), endereco] ORDER BY total DESC)
+            FROM ligados
             GROUP BY 1
         """).fetchall():
             # Números voltam a ser números (a lista do DuckDB precisa de um tipo só).
-            saida[pid]["destinos"] = [[g, u, m, float(a), float(b), float(c), f] for g, u, m, a, b, c, f in lista]
+            saida[pid]["destinos"] = [[g, u, mu, float(a), float(b), float(c), f, e]
+                                      for g, u, mu, a, b, c, f, e in lista]
     return dict(saida)

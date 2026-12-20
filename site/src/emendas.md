@@ -6,6 +6,8 @@ title: Emendas parlamentares
 
 <p class="lead">Emenda parlamentar é o dinheiro do Orçamento da União que cada deputado e senador indica para um município, um estado ou uma entidade. Aqui você vê quanto foi pago a cada um e se os pagamentos andam junto com os votos a favor do governo.</p>
 
+<p><a href="./municipios">Quanto chegou à sua cidade →</a></p>
+
 ```js
 import {rotuloGoverno, fmt} from "./components/glossario.js";
 import {tabelaParlamentares} from "./components/listas.js";

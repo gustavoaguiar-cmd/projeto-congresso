@@ -11,6 +11,10 @@ export const LOCALE = {pt: "pt-BR", en: "en-US", es: "es-ES"}[IDIOMA];
 // Chave: o texto em português. Sem tradução, o português aparece.
 const TEXTOS = {
   en: {
+    "Copiar link": "Copy link",
+    "Link copiado.": "Link copied.",
+    "Compartilhar": "Share",
+    "Enviar no WhatsApp": "Send on WhatsApp",
     "Buscar": "Search",
     "Mostrando": "Showing",
     "de": "of",
@@ -78,6 +82,10 @@ const TEXTOS = {
     "Presente, sem votar": "Present, did not vote"
   },
   es: {
+    "Copiar link": "Copiar enlace",
+    "Link copiado.": "Enlace copiado.",
+    "Compartilhar": "Compartir",
+    "Enviar no WhatsApp": "Enviar por WhatsApp",
     "Buscar": "Buscar",
     "Mostrando": "Mostrando",
     "de": "de",

@@ -59,6 +59,8 @@ jobs:
       # População do IBGE, para valores por habitante.
       - run: uv run python -m coleta.ibge
       - run: uv run python -m transform.emendas
+      # Emendas por município (liga os nomes do Portal ao cadastro do IBGE).
+      - run: uv run python -m transform.municipios
       # Modelo estatístico: emendas pagas × voto com o governo.
       - run: uv run python -m analise.modelo_emendas
 
@@ -73,12 +75,23 @@ jobs:
           node-version: 22
       - run: npm ci
         working-directory: site
-      # Lista dos deputados que ganham página própria no site.
+      # Lista dos deputados, senadores e municípios que ganham página própria no site.
       - run: uv run python -m publicar.ids_site
       - run: uv run npm run build
         working-directory: site
+      # Imagens que aparecem quando alguém compartilha o link de uma página.
+      - name: Imagens de compartilhamento
+        run: |
+          fc-list | grep -qi dejavu || sudo apt-get install -y --no-install-recommends fonts-dejavu-core
+          uv run python -m publicar.cartoes
       # Lista de páginas para o Google (sitemap.xml) e robots.txt.
       - run: uv run python -m publicar.sitemap
+      # O Cloudflare Pages aceita até 20 mil arquivos por site: para antes de publicar se passar perto.
+      - name: Conferir o número de arquivos do site
+        run: |
+          n=$(find site/dist -type f | wc -l)
+          echo "Arquivos no site: $n"
+          if [ "$n" -gt 19500 ]; then echo "::error::O site tem $n arquivos; o limite do Cloudflare Pages é 20 mil."; exit 1; fi
       - uses: actions/upload-pages-artifact@v3
         with:
           path: site/dist

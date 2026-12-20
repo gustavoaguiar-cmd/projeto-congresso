@@ -49,7 +49,8 @@ export function tabelaParlamentares(linhas, colunas, {link, limite = 1000} = {})
       const valor = d[chave];
       // data-rotulo: no celular a tabela vira cartões, e cada valor mostra o nome da coluna ao lado.
       const titulo = colunas.find(([c]) => c === chave)[1];
-      if (chave === "nome") return html`<td class="nome">${link ? html`<a href=${link(d)}>${valor}</a>` : valor}</td>`;
+      const alvo = link?.(d);
+      if (chave === "nome") return html`<td class="nome">${alvo ? html`<a href=${alvo}>${valor}</a>` : valor}</td>`;
       return html`<td data-rotulo=${titulo} class=${typeof valor === "number" ? "num" : ""}>${typeof valor === "number" ? fmt(valor) : valor ?? "—"}</td>`;
     })}</tr>`)}</tbody>
   </table></div>

@@ -235,6 +235,52 @@ UF_IBGE = {
 }
 
 
+# Pagamento ao governo do estado (ou a um órgão estadual) fica no endereço dele, a capital,
+# mas o dinheiro pode ser aplicado em qualquer lugar do estado. Nas páginas de município
+# ele não conta para a capital. (No Distrito Federal o estado e a cidade são o mesmo.)
+SO_ESTADO = """(p.origem_local = 'favorecido' AND p.natureza ILIKE '%Estadual%'
+               AND coalesce(p.uf_aplicacao, '') <> 'DF')"""
+LOCAL_DEFINIDO = """p.uf_aplicacao IS NOT NULL AND nullif(trim(p.municipio_aplicacao), '') IS NOT NULL
+               AND NOT starts_with(p.municipio_aplicacao, '(')"""
+
+
+def exportar_municipios(con: duckdb.DuckDBPyConnection) -> None:
+    """Totais por município de aplicação, para as páginas de município (transform/municipios.py).
+
+    Usa os nomes como o Portal escreve; a ligação com o código do IBGE vem depois.
+    """
+    governo = f"""JOIN read_csv('{GOVERNOS}') gv
+          ON p.mes BETWEEN gv.inicio::DATE AND coalesce(gv.fim::DATE, DATE '2099-12-31')"""
+    # Todas as emendas (individuais, de bancada, de comissão, de relator), por tipo.
+    con.sql(f"""
+        COPY (
+            SELECT p.uf_aplicacao AS uf, trim(p.municipio_aplicacao) AS municipio, gv.mandato AS governo,
+                   p.tipo_emenda, sum(p.valor) AS total_pago
+            FROM todos_pagamentos_local p {governo}
+            WHERE {LOCAL_DEFINIDO} AND NOT {SO_ESTADO}
+            GROUP BY 1, 2, 3, 4
+        ) TO '{PAINEL}/emendas_municipio_bruto.parquet' (FORMAT parquet)
+    """)
+    # Emendas individuais ligadas a um parlamentar: quem mandou para cada município.
+    con.sql(f"""
+        COPY (
+            SELECT p.uf_aplicacao AS uf, trim(p.municipio_aplicacao) AS municipio, p.casa, p.parlamentar_id,
+                   gv.mandato AS governo, sum(p.valor) AS total,
+                   coalesce(sum(p.valor) FILTER (WHERE p.tipo_emenda ILIKE '%Especiais%'), 0) AS pix
+            FROM pagamentos_local p {governo}
+            WHERE {LOCAL_DEFINIDO} AND NOT {SO_ESTADO}
+            GROUP BY 1, 2, 3, 4, 5
+            HAVING sum(p.valor) > 0
+        ) TO '{PAINEL}/emendas_municipio_parlamentar_bruto.parquet' (FORMAT parquet)
+    """)
+    print("\n=== Pagamentos a órgãos estaduais (fora das páginas de município), R$ bilhões ===")
+    con.sql(f"""
+        SELECT round(sum(valor) FILTER (WHERE {SO_ESTADO}) / 1e9, 2) AS estaduais,
+               round(sum(valor) / 1e9, 2) AS todos
+        FROM todos_pagamentos_local p
+    """).show()
+
+
 def localizar_pagamentos(con: duckdb.DuckDBPyConnection, origem: str = "pagamentos", saida: str = "pagamentos_local") -> None:
     """Onde o dinheiro foi aplicado, e não só onde foi pago.
 
@@ -573,6 +619,7 @@ def main() -> None:
             GROUP BY 1, 2, 3
         ) TO '{PAINEL}/emendas_uf.parquet' (FORMAT parquet)
     """)
+    exportar_municipios(con)
 
 
     # 5. Para cada voto comparável de deputado: pago no mês anterior, no mês e no seguinte.
