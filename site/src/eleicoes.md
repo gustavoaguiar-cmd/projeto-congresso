@@ -17,7 +17,7 @@ const dados = FileAttachment("data/eleicoes.json").json();
 
 ```js
 const anos = (dados.por_ano ?? []).map((d) => d.ano).sort((a, b) => b - a);
-const ano = view(Inputs.radio(anos, {label: "Eleição", value: anos[0]}));
+const ano = view(Inputs.radio(anos, {label: "Eleição", format: String, value: anos[0]}));
 ```
 
 ```js
@@ -92,16 +92,17 @@ const margem = (c) => `margem de ${sinal(c.ic_baixo * 100)}${ATE}${sinal(c.ic_al
 const em = modelo?.coeficientes?.emendas_mi;
 const fu = modelo?.coeficientes?.fefc_mi;
 const emT = titulares?.coeficientes?.emendas_mi;
+const emTLog = dados.modelos?.modelos?.reeleicao_titulares_log?.coeficientes?.log_emendas;
 const leitura = !em ? null
   : claro(em) && em.estimativa > 0
-    ? `Comparando deputados do mesmo estado e do mesmo partido, quem teve mais emendas pagas no mandato se reelegeu com mais frequência: ${sinal(ponto(em))} ponto percentual a cada R$ 1 milhão (${margem(em)}).`
-    : `Comparando deputados do mesmo estado e do mesmo partido, não há associação clara entre as emendas pagas no mandato e a reeleição (${sinal(ponto(em))} ponto percentual a cada R$ 1 milhão; ${margem(em)}).`;
+    ? `Levando em conta o estado e o partido de cada um, quem teve mais emendas pagas no mandato se reelegeu com mais frequência: ${sinal(ponto(em))} ponto percentual a cada R$ 1 milhão (${margem(em)}).`
+    : `Levando em conta o estado e o partido de cada um, não há associação clara entre as emendas pagas no mandato e a reeleição (${sinal(ponto(em))} ponto percentual a cada R$ 1 milhão; ${margem(em)}).`;
 const leituraFundo = !fu ? null
   : claro(fu)
     ? `Para o fundo eleitoral, entre quem já era deputado: ${sinal(ponto(fu))} pontos percentuais a cada R$ 1 milhão (${margem(fu)}).`
     : `Para o fundo eleitoral, entre quem já era deputado, a associação não é clara (${sinal(ponto(fu))} pontos percentuais a cada R$ 1 milhão; ${margem(fu)}).`;
 const leituraTitulares = !emT ? null
-  : `Contando só os titulares eleitos na eleição anterior (sem suplentes, que ficam menos tempo no cargo e recebem menos emendas), nas eleições de 2022 e 2026 juntas: ${sinal(ponto(emT))} ponto percentual a cada R$ 1 milhão em emendas (${margem(emT)}).`;
+  : `Contando só os titulares eleitos na eleição anterior (sem suplentes, que ficam menos tempo no cargo e recebem menos emendas), nas eleições de 2022 e 2026 juntas: ${sinal(ponto(emT))} ponto percentual a cada R$ 1 milhão em emendas (${margem(emT)}).${emTLog && !claro(emTLog) ? " Medida em escala logarítmica, essa associação entre os titulares não é clara: o resultado depende da forma de medir." : ""}`;
 display(!leitura ? html`<div class="vazio">O modelo ainda não rodou para esta eleição.</div>` : html`<div class="resultado">
   <p class="frase">${leitura}</p>
   ${leituraFundo ? html`<p>${leituraFundo}</p>` : ""}
@@ -121,7 +122,7 @@ display(!regional ? html`<div class="vazio">Sem dados para esta eleição.</div>
     <div class="valor">${num(regional.mediana_pct_populacao_onde_mandou, 0)}%</div>
     <div class="nota">se os votos viessem por igual de todo o estado, os dois números seriam parecidos</div></div>
   <div class="numero"><div class="rotulo">Municípios com emenda do deputado</div>
-    <div class="valor">${fmt(regional.mediana_municipios_com_emenda)}</div>
+    <div class="valor">${num(regional.mediana_municipios_com_emenda, 0)}</div>
     <div class="nota">deputado típico (mediana)</div></div>
 </div>`);
 ```
