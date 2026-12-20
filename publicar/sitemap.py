@@ -18,7 +18,11 @@ def endereco(html: Path) -> str:
     caminho = html.relative_to(DIST).as_posix().removesuffix(".html")
     if caminho == "index":
         return SITE + "/"
-    return f"{SITE}/{caminho.removesuffix('/index')}"
+    # Página de pasta (en/index.html): o Cloudflare serve em "/en/" e redireciona "/en" para lá.
+    # O sitemap usa o endereço final, para o Google não ver redirecionamento.
+    if caminho.endswith("/index"):
+        return f"{SITE}/{caminho.removesuffix('index')}"
+    return f"{SITE}/{caminho}"
 
 
 def main() -> None:
