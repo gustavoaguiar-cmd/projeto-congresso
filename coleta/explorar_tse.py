@@ -61,9 +61,9 @@ def mostrar(con: duckdb.DuckDBPyConnection, caminho: Path, categorias: list[str]
     colunas = [c[0] for c in con.sql(f"DESCRIBE SELECT * FROM {tabela}").fetchall()]
     print(f"colunas ({len(colunas)}): {', '.join(colunas)}")
     print("exemplo:")
-    for nome, valor in zip(colunas, con.sql(f"SELECT * FROM {tabela} LIMIT 1").fetchone(), strict=True):
+    for nome, valor in zip(colunas, con.sql(f"SELECT * FROM {tabela} LIMIT 1").fetchall()[0], strict=True):
         print(f"  {nome} = {valor}")
-    print(f"linhas: {con.sql(f'SELECT count(*) FROM {tabela}').fetchone()[0]:,}")
+    print(f"linhas: {con.sql(f'SELECT count(*) FROM {tabela}').fetchall()[0][0]:,}")
     onde = f"WHERE {filtro}" if filtro else ""
     for coluna in categorias:
         if coluna not in colunas:
