@@ -233,6 +233,23 @@ UF_IBGE = {
     23: "CE", 24: "RN", 25: "PB", 26: "PE", 27: "AL", 28: "SE", 29: "BA", 31: "MG", 32: "ES",
     33: "RJ", 35: "SP", 41: "PR", 42: "SC", 43: "RS", 50: "MS", 51: "MT", 52: "GO", 53: "DF",
 }
+# Nome do estado (como o Portal escreve em "ESPÍRITO SANTO (UF)") -> sigla.
+UF_NOME = {
+    "RONDONIA": "RO", "ACRE": "AC", "AMAZONAS": "AM", "RORAIMA": "RR", "PARA": "PA", "AMAPA": "AP",
+    "TOCANTINS": "TO", "MARANHAO": "MA", "PIAUI": "PI", "CEARA": "CE", "RIO GRANDE DO NORTE": "RN",
+    "PARAIBA": "PB", "PERNAMBUCO": "PE", "ALAGOAS": "AL", "SERGIPE": "SE", "BAHIA": "BA",
+    "MINAS GERAIS": "MG", "ESPIRITO SANTO": "ES", "RIO DE JANEIRO": "RJ", "SAO PAULO": "SP",
+    "PARANA": "PR", "SANTA CATARINA": "SC", "RIO GRANDE DO SUL": "RS", "MATO GROSSO DO SUL": "MS",
+    "MATO GROSSO": "MT", "GOIAS": "GO", "DISTRITO FEDERAL": "DF",
+}
+
+# Entidades privadas sem fins lucrativos (fundações de apoio, associações, OS...): executam
+# projetos e podem ter sede longe de onde o dinheiro é aplicado.
+ENTIDADE_PRIVADA = """(p.natureza ILIKE '%Privad%' OR p.natureza ILIKE '%Organiza%Social%'
+                   OR p.natureza ILIKE '%Servi%o Social Aut%' OR p.natureza ILIKE '%Cooperativa%'
+                   OR p.natureza ILIKE '%Religios%')"""
+# Prefeituras, fundos municipais, estados e seus órgãos: o dinheiro é aplicado onde eles estão.
+PUBLICO_LOCAL = """(p.natureza ILIKE '%Municip%' OR p.natureza ILIKE '%Estad%')"""
 
 
 # Pagamento ao governo do estado (ou a um órgão estadual) fica no endereço dele, a capital,
@@ -332,6 +349,10 @@ def localizar_pagamentos(con: duckdb.DuckDBPyConnection, origem: str = "pagament
     """
     ufs = ", ".join(f"({c}, '{s}')" for c, s in UF_IBGE.items())
     con.sql(f"CREATE OR REPLACE TABLE uf_ibge AS SELECT * FROM (VALUES {ufs}) t(codigo, sigla)")
+    nomes = ", ".join(f"('{n}', '{s}')" for n, s in UF_NOME.items())
+    con.sql(f"CREATE OR REPLACE TABLE uf_nome AS SELECT * FROM (VALUES {nomes}) t(nome, sigla)")
+    # Estado do parlamentar autor de cada emenda individual (preenchido em main; vazio nos testes).
+    con.sql("CREATE TABLE IF NOT EXISTS uf_autor_emenda (codigo_emenda VARCHAR, uf VARCHAR)")
     # Local de cada convênio: "CAMPINAS - SP" vira município e UF; "(UF)" e "Nacional" ficam de fora.
     con.sql(f"""
         CREATE OR REPLACE TABLE local_convenio AS
@@ -360,9 +381,13 @@ def localizar_pagamentos(con: duckdb.DuckDBPyConnection, origem: str = "pagament
                         ELSE '(nacional, sem local definido)' END AS municipio,
                    coalesce(
                        nullif(regexp_extract("Localidade de aplicação do recurso", '^.* - ([A-Z]{{2}})$', 1), ''),
+                       -- "ESPÍRITO SANTO (UF)": o nome do estado vale mais que o código, que às vezes falta.
+                       n.sigla,
                        u.sigla) AS uf
             FROM '{EMENDAS}/emendas.parquet' e
-            LEFT JOIN uf_ibge u ON u.codigo = try_cast(e."Código UF IBGE" AS INT)
+            LEFT JOIN uf_ibge u ON u.codigo = try_cast(try_cast(e."Código UF IBGE" AS DOUBLE) AS INT)
+            LEFT JOIN uf_nome n ON n.nome = upper(strip_accents(trim(
+                regexp_extract(e."Localidade de aplicação do recurso", '^(.*)\\(UF\\)\\s*$', 1))))
         )
         SELECT codigo_emenda, any_value(municipio) AS municipio, any_value(uf) AS uf
         FROM e WHERE uf IS NOT NULL OR municipio = '(nacional, sem local definido)'
@@ -377,7 +402,14 @@ def localizar_pagamentos(con: duckdb.DuckDBPyConnection, origem: str = "pagament
                     OR coalesce(p.municipio_destino, '') ILIKE 'Sem informa%'
                     -- Quem recebeu fica em outro estado que não o da emenda (ex.: uma fundação
                     -- de outro estado que executa o projeto): vale o local da emenda.
-                    OR (le.uf IS NOT NULL AND p.uf_destino IS DISTINCT FROM le.uf)
+                    -- Prefeitura, fundo municipal e estado ficam onde estão.
+                    OR (NOT coalesce({PUBLICO_LOCAL}, FALSE)
+                        AND le.uf IS NOT NULL AND p.uf_destino IS DISTINCT FROM le.uf)
+                    -- Entidade privada de outro estado que não o do parlamentar, em emenda sem
+                    -- estado definido (nacional ou vários locais): a sede dela não diz onde o
+                    -- dinheiro foi aplicado (ex.: fundação de apoio de uma universidade).
+                    OR (coalesce({ENTIDADE_PRIVADA}, FALSE) AND le.uf IS NULL
+                        AND ua.uf IS NOT NULL AND p.uf_destino IS DISTINCT FROM ua.uf)
                     OR p.favorecido ILIKE '%CAIXA ECONOMICA FEDERAL%'
                     OR p.favorecido ILIKE '%BANCO DO BRASIL%'
                     -- Empresas fornecedoras: o endereço da empresa não é onde o dinheiro foi aplicado
@@ -391,6 +423,7 @@ def localizar_pagamentos(con: duckdb.DuckDBPyConnection, origem: str = "pagament
                     OR (p.natureza ILIKE '%Federal%' AND p.natureza NOT ILIKE '%Distrito Federal%')) AS intermediario
             FROM {origem} p
             LEFT JOIN local_emenda le USING (codigo_emenda)
+            LEFT JOIN uf_autor_emenda ua USING (codigo_emenda)
         )
         -- Pagamentos diretos ao município, ao estado ou à entidade do lugar: ficam onde estão.
         SELECT * EXCLUDE (intermediario), uf_destino AS uf_aplicacao,
@@ -535,6 +568,20 @@ def main() -> None:
     for codigo, achados in sorted(AMBIGUOS.items()):
         print(f"  {codigo}: " + " | ".join(f"{c} {i} {nomes_de.get((c, i), [])[:2]}" for c, i in achados))
 
+    # Estado do autor de cada emenda individual (o mais recente, se mudou de estado).
+    con.sql(f"""
+        CREATE OR REPLACE TABLE uf_autor_emenda AS
+        WITH uf_parl AS (
+            SELECT 'camara' AS casa, deputado_id AS id, arg_max(uf, governo) AS uf
+            FROM '{PAINEL}/governismo.parquet' GROUP BY 2
+            UNION ALL
+            SELECT 'senado', senador_id, arg_max(uf, governo) FROM '{PAINEL}/senado_governismo.parquet' GROUP BY 2
+        )
+        SELECT p.codigo_emenda, any_value(u.uf) AS uf
+        FROM (SELECT DISTINCT codigo_emenda, casa, parlamentar_id FROM pagamentos) p
+        JOIN uf_parl u ON u.casa = p.casa AND u.id = p.parlamentar_id
+        GROUP BY 1 HAVING count(DISTINCT u.uf) = 1
+    """)
     localizar_pagamentos(con)
 
     # 3. Total pago por parlamentar e governo, por tipo de emenda individual.
