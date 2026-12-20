@@ -14,7 +14,7 @@ import zipfile
 from collections import defaultdict
 
 import duckdb
-from _base import PAINEL
+from _base import GOVERNOS, PAINEL
 
 saida = io.BytesIO()
 estados: dict = defaultdict(dict)
@@ -33,7 +33,8 @@ if (PAINEL / "municipios.parquet").exists():
         ORDER BY total DESC
     """).fetchall():
         por_codigo[cod]["por_tipo"].append([governo, tipo, total])
-    # Nome e partido de cada parlamentar no período (Câmara e Senado).
+    # Nome e partido de cada parlamentar no período (Câmara e Senado). Quem já tinha saído
+    # quando a emenda foi paga (restos a pagar) fica com o nome e o partido do último período.
     for row in duckdb.sql(f"""
         WITH nomes AS (
             SELECT 'camara' AS casa, deputado_id AS id, governo, any_value(nome) AS nome,
@@ -41,12 +42,19 @@ if (PAINEL / "municipios.parquet").exists():
             FROM '{PAINEL}/governismo.parquet' GROUP BY 1, 2, 3
             UNION ALL
             SELECT 'senado', senador_id, governo, any_value(nome), any_value(partido), any_value(uf)
-            FROM '{PAINEL}/senado_governismo.parquet' GROUP BY 1, 2, 3
+            FROM '{PAINEL}/senado_governismo.parquet' WHERE governo IS NOT NULL GROUP BY 1, 2, 3
+        ),
+        ultimo AS (
+            SELECT DISTINCT ON (n.casa, n.id) n.casa, n.id, n.nome, n.partido, n.uf
+            FROM nomes n JOIN read_csv('{GOVERNOS}') g ON g.mandato = n.governo
+            ORDER BY n.casa, n.id, g.inicio DESC
         )
-        SELECT p.codigo_ibge, p.casa, p.parlamentar_id, n.nome, n.partido, n.uf, p.governo,
+        SELECT p.codigo_ibge, p.casa, p.parlamentar_id,
+               coalesce(n.nome, u.nome), coalesce(n.partido, u.partido), coalesce(n.uf, u.uf), p.governo,
                round(p.total)::DOUBLE, round(p.pix)::DOUBLE, round(p.finalidade)::DOUBLE
         FROM '{PAINEL}/emendas_municipio_parlamentar.parquet' p
         LEFT JOIN nomes n ON n.casa = p.casa AND n.id = p.parlamentar_id AND n.governo = p.governo
+        LEFT JOIN ultimo u ON u.casa = p.casa AND u.id = p.parlamentar_id
         ORDER BY p.total DESC
     """).fetchall():
         por_codigo[row[0]]["parlamentares"].append(list(row[1:]))

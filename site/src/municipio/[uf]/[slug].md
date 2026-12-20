@@ -87,7 +87,8 @@ display(tipos.length
 
 ```js
 const quem = m.parlamentares.map(([casa, id, nome, partido, uf, governo, total, pix, finalidade]) =>
-  ({casa, id, nome: nome ?? "(nome não encontrado)", partido: partido ?? "—", uf: uf ?? "—", governo, total, pix, finalidade}));
+  ({casa, id, comPagina: nome != null, nome: nome ?? "(nome não encontrado)", partido: partido ?? "—", uf: uf ?? "—",
+    governo, total, pix, finalidade}));
 const periodoQuem = view(Inputs.radio(["Desde 2019", ...new Set(quem.map((d) => d.governo))],
   {label: "Período", format: (g) => (g === "Desde 2019" ? g : rotulo(g)), value: "Desde 2019"}));
 ```
@@ -106,10 +107,10 @@ const buscaQuem = view(campoBusca(agrupadosQuem.sort((a, b) => b.total - a.total
 ```js
 display(buscaQuem.length
   ? tabelaParlamentares(buscaQuem.map((d) => ({...d, casa_txt: d.casa === "senado" ? "Senador(a)" : "Deputado(a)",
-      partido_uf: `${d.partido}-${d.uf}`, total_txt: reais(d.total), pix_txt: reais(d.pix), fin_txt: reais(d.finalidade)})), [
+      partido_uf: d.partido === "—" ? "—" : `${d.partido}-${d.uf}`, total_txt: reais(d.total), pix_txt: reais(d.pix), fin_txt: reais(d.finalidade)})), [
       ["nome", "Parlamentar"], ["casa_txt", "Cargo"], ["partido_uf", "Partido-UF"], ["total_txt", "Total pago"],
       ["pix_txt", "Emenda Pix"], ["fin_txt", "Finalidade definida"]
-    ], {limite: 300, link: (d) => `../../${d.casa === "senado" ? "senador" : "deputado"}/${d.id}`})
+    ], {limite: 300, link: (d) => (d.comPagina ? `../../${d.casa === "senado" ? "senador" : "deputado"}/${d.id}` : null)})
   : html`<div class="vazio">${quem.length ? "Nenhum parlamentar com esse nome." : "Nenhuma emenda individual ligada a um parlamentar foi aplicada aqui desde 2019."}</div>`);
 ```
 
