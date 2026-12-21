@@ -198,7 +198,7 @@ def resumo(con: duckdb.DuckDBPyConnection) -> None:
     print("\n=== Taxa de eleição por faixa de fundo eleitoral (quintis dentro do estado, só quem teve voto) ===")
     con.sql("""
         WITH base AS (
-            SELECT *, ntile(5) OVER (PARTITION BY ano, uf ORDER BY fefc) AS quintil
+            SELECT *, ntile(5) OVER (PARTITION BY ano, uf ORDER BY fefc, sq_candidato) AS quintil
             FROM cand WHERE votos > 0
         )
         SELECT ano, quintil, count(*) AS candidatos,
@@ -221,7 +221,7 @@ def resumo(con: duckdb.DuckDBPyConnection) -> None:
     con.sql("""
         WITH base AS (
             SELECT *, emendas_mandato + fefc AS recursos,
-                   ntile(4) OVER (PARTITION BY ano ORDER BY emendas_mandato + fefc) AS quartil
+                   ntile(4) OVER (PARTITION BY ano ORDER BY emendas_mandato + fefc, sq_candidato) AS quartil
             FROM cand WHERE deputado_no_mandato
         )
         SELECT ano, quartil, count(*) AS deputados,

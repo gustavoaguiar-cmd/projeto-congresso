@@ -45,7 +45,7 @@ def resumo_pagina() -> dict:
     """)
     quintis = linhas(f"""
         WITH base AS (
-            SELECT *, ntile(5) OVER (PARTITION BY ano, uf ORDER BY fefc) AS faixa
+            SELECT *, ntile(5) OVER (PARTITION BY ano, uf ORDER BY fefc, sq_candidato) AS faixa
             FROM {c} WHERE votos > 0
         )
         SELECT ano, faixa, count(*) AS candidatos, median(fefc)::DOUBLE AS fefc_mediano,
@@ -54,7 +54,7 @@ def resumo_pagina() -> dict:
     """)
     quartis = linhas(f"""
         WITH base AS (
-            SELECT *, ntile(4) OVER (PARTITION BY ano ORDER BY emendas_mandato + fefc) AS faixa
+            SELECT *, ntile(4) OVER (PARTITION BY ano ORDER BY emendas_mandato + fefc, sq_candidato) AS faixa
             FROM {c} WHERE deputado_no_mandato
         )
         SELECT ano, faixa, count(*) AS deputados, median(emendas_mandato)::DOUBLE AS emendas_mediana,
