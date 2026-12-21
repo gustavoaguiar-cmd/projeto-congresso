@@ -107,7 +107,7 @@ display(!leitura ? html`<div class="vazio">O modelo ainda não rodou para esta e
   <p class="frase">${leitura}</p>
   ${leituraFundo ? html`<p>${leituraFundo}</p>` : ""}
   ${leituraTitulares ? html`<p>${leituraTitulares}</p>` : ""}
-  <p class="muted">Base: ${fmt(modelo.n)} deputados que tentaram a reeleição em ${ano}, ${fmt(modelo.eleitos)} reeleitos. Modelo de probabilidade linear com efeitos fixos de estado e de partido; a margem é o intervalo de confiança de 95% (se inclui o zero, não dá para dizer que há diferença).${ano === 2018 ? " Em 2018 entram só as emendas pagas a partir de 2017 (os dois últimos anos do mandato)." : ""}</p>
+  <p class="muted">Base: ${fmt(modelo.n)} deputados que tentaram a reeleição em ${ano}, ${fmt(modelo.eleitos)} reeleitos. Modelo de probabilidade linear com efeitos fixos de estado e de partido; a margem é o intervalo de confiança de 95% (se inclui o zero, não dá para dizer que há diferença).${ano === 2018 ? " Em 2018, os pagamentos do Portal começam praticamente em 2016: o primeiro ano do mandato fica de fora." : ""}</p>
 </div>`);
 ```
 

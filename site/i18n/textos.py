@@ -77,9 +77,9 @@ _DEPUTADO_ELEICOES = [
     ("com voto).", "with votes).", "con votos)."),
     ('"Emendas no mandato"', '"Amendments during the term"', '"Enmiendas en el mandato"'),
     ('["votos", "Votos"]', '["votos", "Votes"]', '["votos", "Votos"]'),
-    ("Votos e fundo eleitoral segundo o TSE; emendas individuais pagas desde o começo da legislatura até o mês anterior à eleição (em 2018, só as de 2017 e 2018), segundo o Portal da Transparência. A tabela mostra os municípios onde teve mais votos. A relação entre emendas e votos vale nos dois sentidos e não prova que um causou o outro.",
-     "Votes and campaign fund according to the Superior Electoral Court (TSE); individual amendments paid from the start of the legislature to the month before the election (in 2018, only those of 2017 and 2018), according to the Transparency Portal. The table shows the municipalities where they got the most votes. The link between amendments and votes runs both ways and does not prove that one caused the other.",
-     "Votos y fondo electoral según el Tribunal Superior Electoral (TSE); enmiendas individuales pagadas desde el inicio de la legislatura hasta el mes anterior a la elección (en 2018, solo las de 2017 y 2018), según el Portal de la Transparencia. La tabla muestra los municipios donde obtuvo más votos. La relación entre enmiendas y votos vale en ambos sentidos y no prueba que una causó la otra."),
+    ("Votos e fundo eleitoral segundo o TSE; emendas individuais pagas desde o começo da legislatura até o mês anterior à eleição (em 2018, os dados do Portal começam praticamente em 2016), segundo o Portal da Transparência. A tabela mostra os municípios onde teve mais votos. A relação entre emendas e votos vale nos dois sentidos e não prova que um causou o outro.",
+     "Votes and campaign fund according to the Superior Electoral Court (TSE); individual amendments paid from the start of the legislature to the month before the election (for 2018, the Portal's data starts practically in 2016), according to the Transparency Portal. The table shows the municipalities where they got the most votes. The link between amendments and votes runs both ways and does not prove that one caused the other.",
+     "Votos y fondo electoral según el Tribunal Superior Electoral (TSE); enmiendas individuales pagadas desde el inicio de la legislatura hasta el mes anterior a la elección (en 2018, los datos del Portal empiezan prácticamente en 2016), según el Portal de la Transparencia. La tabla muestra los municipios donde obtuvo más votos. La relación entre enmiendas y votos vale en ambos sentidos y no prueba que una causó la otra."),
 ]
 
 PAGINAS = {
@@ -415,9 +415,9 @@ PAGINAS = {
         ("reeleitos. Modelo de probabilidade linear com efeitos fixos de estado e de partido; a margem é o intervalo de confiança de 95% (se inclui o zero, não dá para dizer que há diferença).",
          "re-elected. Linear probability model with state and party fixed effects; the margin is the 95% confidence interval (if it includes zero, we cannot say there is a difference).",
          "reelegidos. Modelo de probabilidad lineal con efectos fijos de estado y de partido; el margen es el intervalo de confianza del 95% (si incluye el cero, no se puede decir que haya diferencia)."),
-        (" Em 2018 entram só as emendas pagas a partir de 2017 (os dois últimos anos do mandato).",
-         " For 2018 only amendments paid from 2017 onward are included (the last two years of the term).",
-         " En 2018 entran solo las enmiendas pagadas desde 2017 (los dos últimos años del mandato)."),
+        (" Em 2018, os pagamentos do Portal começam praticamente em 2016: o primeiro ano do mandato fica de fora.",
+         " For 2018, the Portal's payments start practically in 2016: the first year of the term is left out.",
+         " En 2018, los pagos del Portal empiezan prácticamente en 2016: el primer año del mandato queda fuera."),
         ("## Onde estão os votos", "## Where the votes are", "## Dónde están los votos"),
         ("Votos que vieram de municípios onde o deputado mandou emendas", "Votes that came from municipalities where the deputy sent amendments", "Votos que vinieron de municipios adonde el diputado envió enmiendas"),
         ("deputado típico (mediana), fora o Distrito Federal", "typical deputy (median), excluding the Federal District", "diputado típico (mediana), sin el Distrito Federal"),

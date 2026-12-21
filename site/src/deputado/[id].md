@@ -102,7 +102,7 @@ display(!eleicoes.length
     </div>`)}</div>`);
 ```
 
-<p class="muted">Votos e fundo eleitoral segundo o TSE; emendas individuais pagas desde o começo da legislatura até o mês anterior à eleição (em 2018, só as de 2017 e 2018), segundo o Portal da Transparência. A tabela mostra os municípios onde teve mais votos. A relação entre emendas e votos vale nos dois sentidos e não prova que um causou o outro. <a href="../eleicoes">Fundo eleitoral e emendas</a>.</p>
+<p class="muted">Votos e fundo eleitoral segundo o TSE; emendas individuais pagas desde o começo da legislatura até o mês anterior à eleição (em 2018, os dados do Portal começam praticamente em 2016), segundo o Portal da Transparência. A tabela mostra os municípios onde teve mais votos. A relação entre emendas e votos vale nos dois sentidos e não prova que um causou o outro. <a href="../eleicoes">Fundo eleitoral e emendas</a>.</p>
 
 ## Como votou, projeto por projeto
 

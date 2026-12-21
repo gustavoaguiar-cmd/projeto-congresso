@@ -8,8 +8,8 @@ Perguntas (todas de associação, não de causa):
    mais votos a ele?
 
 As emendas de cada mandato são as pagas do começo da legislatura (fevereiro) até
-o mês anterior à eleição. Para 2018, entram as pagas a partir de janeiro de 2017: só os
-dois últimos anos do mandato entram.
+o mês anterior à eleição. Para 2018, os pagamentos do Portal começam praticamente
+em 2016: o primeiro ano do mandato (2015) fica de fora.
 
 Entrada:
     data/raw/tse/{ano}/candidatos.parquet, votos.parquet, receitas.parquet  (coleta/tse.py)
@@ -39,7 +39,7 @@ CAMARA = Path("data/parquet/camara")
 PAINEL = Path("data/parquet/painel")
 # Eleição -> legislatura que terminava, legislatura que começava e janela das emendas do mandato.
 ELEICOES = {
-    2018: {"saindo": 55, "entrando": 56, "inicio": "2017-01-01", "fim": "2018-10-01"},
+    2018: {"saindo": 55, "entrando": 56, "inicio": "2015-02-01", "fim": "2018-10-01"},
     2022: {"saindo": 56, "entrando": 57, "inicio": "2019-02-01", "fim": "2022-10-01"},
     2026: {"saindo": 57, "entrando": 58, "inicio": "2023-02-01", "fim": "2026-10-01"},
 }
