@@ -59,7 +59,7 @@ export function baseEleitoral(lista) {
     ${m.uf === "DF" ? paragrafo(TEXTO.df) : m.emendas > 0 ? [paragrafo(TEXTO.onde(m)), paragrafo(TEXTO.base(m))] : paragrafo(TEXTO.sem)}
     ${m.municipios.length ? tabelaParlamentares(m.municipios.map(([nome, endereco, votos, emendas]) =>
         ({nome, endereco, votos, emendas_txt: reais(emendas),
-          por_voto: votos > 0 && emendas > 0 ? reais(emendas / votos) : "—"})), TEXTO.colunas,
+          por_voto: votos > 0 && emendas > 0 ? `R$ ${fmt(Math.round(emendas / votos))}` : "—"})), TEXTO.colunas,
         {limite: 30, link: (d) => (d.endereco ? `/municipio/${d.endereco}` : null)}) : ""}
   </div>`)}</div>`;
 }

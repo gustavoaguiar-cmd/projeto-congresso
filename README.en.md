@@ -8,7 +8,7 @@ An open political science study that combines three official Brazilian sources:
 
 - **every roll-call vote** in the Chamber of Deputies and the Senate since 2019, compared with the government's voting guidance;
 - **every budget amendment payment** ("emendas parlamentares") from the federal Transparency Portal, linked to each legislator and to the municipality where the money was spent;
-- **federal deputy elections** in 2018, 2022 and 2026 (Superior Electoral Court, TSE): public campaign fund, votes by municipality and results.
+- **federal deputy and senator elections** in 2018, 2022 and 2026 (Superior Electoral Court, TSE): public campaign fund, votes by municipality and results, and each legislator's votes in each municipality compared with the amendments they sent there during the term.
 
 The site updates itself every day and explains everything in plain language.
 
@@ -23,7 +23,7 @@ The site updates itself every day and explains everything in plain language.
 | [Votes](https://projetocongresso.com.br/en/votacoes) | Every roll-call vote, its type (final passage, urgency, separate vote...) and the result relative to the government |
 | [Amendments](https://projetocongresso.com.br/en/emendas) | How much was paid per legislator and state, by amendment type, plus a statistical model testing whether payments go hand in hand with votes |
 | [Cities](https://projetocongresso.com.br/en/municipios) | All ~5,500 municipalities that received amendments: total, amount per inhabitant and who sent the money |
-| [Elections](https://projetocongresso.com.br/en/eleicoes) | Campaign fund × chance of being elected; amendments during the term + campaign fund for incumbents; votes × amendments by municipality |
+| [Elections](https://projetocongresso.com.br/en/eleicoes) | Campaign fund × chance of being elected; amendments during the term + campaign fund for incumbents; votes × amendments by municipality, before the election and during the term |
 
 ## How it works
 

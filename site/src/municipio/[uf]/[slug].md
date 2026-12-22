@@ -124,7 +124,7 @@ display(buscaQuem.length
 const atuais = (m.votos_emendas ?? []).map(([casa, id, nome, ano, votos, emendas, comPagina]) =>
   ({casa, id, comPagina, nome: nome ?? "(nome não encontrado)", casa_txt: casa === "senado" ? "Senador(a)" : "Deputado(a)",
     eleicao: String(ano), votos, emendas, emendas_txt: reais(emendas),
-    por_voto: votos > 0 && emendas > 0 ? reais(emendas / votos) : "—"}));
+    por_voto: votos > 0 && emendas > 0 ? `R$ ${fmt(Math.round(emendas / votos))}` : "—"}));
 display(atuais.length
   ? tabelaParlamentares(atuais, [
       ["nome", "Parlamentar"], ["casa_txt", "Cargo"], ["eleicao", "Eleito em"], ["votos", "Votos aqui"],

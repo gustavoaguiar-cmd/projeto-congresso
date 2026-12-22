@@ -105,7 +105,8 @@ def atuais_por_municipio() -> dict[int, list]:
 def resumo() -> dict:
     if not disponivel():
         return {}
-    return {"ate": ultimo_mes(), "medianas": linhas(f"""
+    ate = ultimo_mes()
+    return {"ate": f"{ate[5:7]}/{ate[:4]}" if ate else None, "medianas": linhas(f"""
         SELECT casa, ano_eleicao, year(inicio) AS inicio, year(fim) AS fim, count(*) AS parlamentares,
                median(fracao_votos_onde_mandou)::DOUBLE AS votos_onde_mandou,
                median(fracao_populacao_onde_mandou)::DOUBLE AS populacao_onde_mandou,
