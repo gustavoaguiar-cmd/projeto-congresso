@@ -3,7 +3,8 @@
 A página de um município abre só o arquivo do estado dele. Cada município:
   {"nome", "uf", "populacao", "ano_populacao", "total", "por_habitante", "posicao_uf", "municipios_uf",
    "por_tipo": [[governo, tipo, total], ...],
-   "parlamentares": [[casa, id, nome, partido, uf, governo, total, pix, finalidade], ...]}
+   "parlamentares": [[casa, id, nome, partido, uf, governo, total, pix, finalidade], ...],
+   "votos_emendas": [[casa, id, nome, ano_eleicao, votos, emendas, tem_pagina], ...]}  (mandato em curso)
 Valores em R$, arredondados ao real.
 """
 
@@ -15,6 +16,7 @@ from collections import defaultdict
 
 import duckdb
 from _base import GOVERNOS, PAINEL
+from _base_eleitoral import atuais_por_municipio
 
 saida = io.BytesIO()
 estados: dict = defaultdict(dict)
@@ -58,6 +60,10 @@ if (PAINEL / "municipios.parquet").exists():
         ORDER BY p.total DESC
     """).fetchall():
         por_codigo[row[0]]["parlamentares"].append(list(row[1:]))
+    # Votos e emendas de quem tem mandato em curso (deputados e senadores).
+    for cod, lista in atuais_por_municipio().items():
+        if cod in por_codigo:
+            por_codigo[cod]["votos_emendas"] = lista
 
 with zipfile.ZipFile(saida, "w", zipfile.ZIP_DEFLATED) as arquivo:
     for uf, municipios in estados.items():

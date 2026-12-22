@@ -61,9 +61,11 @@ jobs:
       - run: uv run python -m transform.emendas
       # Emendas por município (liga os nomes do Portal ao cadastro do IBGE).
       - run: uv run python -m transform.municipios
-      # Eleições de deputado federal (TSE): fundo eleitoral, votos por município e emendas.
+      # Eleições de deputado federal e senador (TSE): fundo eleitoral, votos por município e emendas.
       - run: uv run python -m coleta.tse
       - run: uv run python -m transform.fundo_eleitoral
+      # Base eleitoral: votos de cada parlamentar por município × emendas pagas no mandato.
+      - run: uv run python -m transform.base_eleitoral
       # Modelo estatístico: emendas pagas × voto com o governo.
       - run: uv run python -m analise.modelo_emendas
 

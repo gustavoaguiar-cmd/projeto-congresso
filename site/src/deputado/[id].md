@@ -8,6 +8,7 @@ import {listaVotacoes} from "../components/listas.js";
 import {barraFiltros, campoBusca} from "../components/filtros.js";
 import {resumoEmendas, reais} from "../components/emendas.js";
 import {compartilhar} from "../components/compartilhar.js";
+import {baseEleitoral} from "../components/base_eleitoral.js";
 import {tabelaParlamentares} from "../components/listas.js";
 const dep = FileAttachment(`../data/deputados/${observable.params.id}.json`).json();
 const votacoes = FileAttachment("../data/votacoes.json").json();
@@ -103,6 +104,16 @@ display(!eleicoes.length
 ```
 
 <p class="muted">Votos e fundo eleitoral segundo o TSE; emendas individuais pagas desde o começo da legislatura até o mês anterior à eleição (em 2018, os dados do Portal começam praticamente em 2016), segundo o Portal da Transparência. A tabela mostra os municípios onde teve mais votos. A relação entre emendas e votos vale nos dois sentidos e não prova que um causou o outro. <a href="../eleicoes">Fundo eleitoral e emendas</a>.</p>
+
+<a id="base-eleitoral"></a>
+
+## Votos e emendas, município por município
+
+```js
+display(baseEleitoral(dep.base));
+```
+
+<p class="muted">Votos de cada município na eleição que deu o mandato, segundo o TSE; emendas individuais pagas a cada município do estado do começo do mandato até o último mês disponível, segundo o Portal da Transparência. A tabela mostra os municípios onde teve mais votos e os que mais receberam emendas. A comparação é por município porque o Portal diz para qual cidade a emenda foi, nunca para qual bairro ou zona eleitoral. A relação vale nos dois sentidos (a emenda vai para onde há eleitores, e pode trazer eleitores) e não prova que uma coisa causou a outra. <a href="../eleicoes#base-eleitoral">Como funciona</a>.</p>
 
 ## Como votou, projeto por projeto
 

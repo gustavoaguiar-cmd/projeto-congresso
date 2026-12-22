@@ -129,6 +129,29 @@ display(!regional ? html`<div class="vazio">Sem dados para esta eleição.</div>
 
 <p class="muted">A relação vale nos dois sentidos: o deputado manda emendas para onde já tem eleitores, e as emendas podem ajudar a conquistar votos ali. Os números não separam uma coisa da outra.</p>
 
+<a id="base-eleitoral"></a>
+
+## Depois da eleição: as emendas vão para onde estão os eleitores?
+
+<p>Para cada deputado federal e senador: os votos que teve em cada município na eleição que deu o mandato e as emendas individuais pagas a cada município durante esse mandato. O "parlamentar típico" é a mediana; o Distrito Federal, que é um município só, fica de fora.</p>
+
+```js
+const base = dados.base?.medianas ?? [];
+display(!base.length ? html`<div class="vazio">Sem dados.</div>` : tabelaParlamentares(base.map((d) => ({
+    nome: `${d.casa === "senado" ? "Senado" : "Câmara"}, eleição de ${d.ano_eleicao} (mandato ${d.inicio}–${d.fim})`,
+    parlamentares: d.parlamentares,
+    votos: pct(d.votos_onde_mandou), pop: pct(d.populacao_onde_mandou),
+    mun_base: num(d.municipios_base, 0), pop_base: pct(d.populacao_base), emendas_base: pct(d.emendas_base)
+  })), [
+    ["nome", "Mandato"], ["parlamentares", "Parlamentares"],
+    ["votos", "Votos de municípios que receberam emenda"], ["pop", "População desses municípios"],
+    ["mun_base", "Municípios que deram metade dos votos"], ["pop_base", "População deles"],
+    ["emendas_base", "Emendas que foram para eles"]
+  ]));
+```
+
+<p class="muted">Como ler: se as emendas fossem espalhadas sem olhar para os votos, a fração das emendas que vai para os municípios que deram metade dos votos seria parecida com a fração da população que mora neles. Emendas individuais pagas a municípios do estado do parlamentar, do começo do mandato até ${dados.base?.ate ?? "o último mês disponível"}, segundo o Portal da Transparência; votos segundo o TSE. Entram só parlamentares que já tiveram emenda paga no mandato. Suplentes de deputado que assumiram entram com os próprios votos; suplentes de senador, não, porque os votos são do titular. A comparação é por município porque o Portal diz para qual cidade a emenda foi, nunca para qual bairro ou zona eleitoral. O resultado é uma associação: a emenda pode ir para onde já há eleitores e também pode ajudar a conquistá-los.</p>
+
 ## Deputado por deputado
 
 ```js

@@ -115,3 +115,22 @@ display(buscaQuem.length
 ```
 
 <p class="muted">Valor efetivamente pago, segundo o Portal da Transparência; o partido é o do parlamentar no período. Contam os pagamentos à prefeitura, aos fundos municipais e às entidades da cidade, e os feitos por meio da Caixa, do Banco do Brasil, de órgãos federais ou de empresas fornecedoras quando o convênio ou a própria emenda indica este município. Pagamentos ao governo do estado ou a órgãos estaduais não entram aqui, mesmo quando o endereço deles é nesta cidade, porque o dinheiro pode ser aplicado em qualquer lugar do estado. Também não entram fundações e associações com sede aqui que receberam emenda de parlamentar de outro estado sem local definido (nacional ou em vários lugares): a sede delas não diz onde o projeto foi feito. O valor por habitante usa a estimativa de população mais recente do IBGE. Os números mostram para onde foi o dinheiro, não avaliam a conduta de ninguém. <a href="../../metodologia">Como funciona</a>.</p>
+
+<a id="votos-emendas"></a>
+
+## Votos e emendas dos parlamentares atuais
+
+```js
+const atuais = (m.votos_emendas ?? []).map(([casa, id, nome, ano, votos, emendas, comPagina]) =>
+  ({casa, id, comPagina, nome: nome ?? "(nome não encontrado)", casa_txt: casa === "senado" ? "Senador(a)" : "Deputado(a)",
+    eleicao: String(ano), votos, emendas, emendas_txt: reais(emendas),
+    por_voto: votos > 0 && emendas > 0 ? reais(emendas / votos) : "—"}));
+display(atuais.length
+  ? tabelaParlamentares(atuais, [
+      ["nome", "Parlamentar"], ["casa_txt", "Cargo"], ["eleicao", "Eleito em"], ["votos", "Votos aqui"],
+      ["emendas_txt", "Emendas pagas aqui no mandato"], ["por_voto", "Emendas por voto"]
+    ], {limite: 300, link: (d) => (d.comPagina ? `../../${d.casa === "senado" ? "senador" : "deputado"}/${d.id}` : null)})
+  : html`<div class="vazio">Sem dados de votos e emendas dos mandatos em curso para ${m.nome}.</div>`);
+```
+
+<p class="muted">Deputados federais e senadores com mandato em curso: os votos que tiveram em ${m.nome} na eleição que deu o mandato (TSE) e as emendas individuais pagas aqui desde o começo desse mandato (Portal da Transparência). Aparecem todos os que mandaram emenda para cá e, em cada Casa, os dez que tiveram mais votos aqui. Senadores eleitos em 2018 estão no mandato desde 2019; os eleitos em 2022, desde 2023. Suplentes de senador não aparecem, porque não têm votos próprios. A relação vale nos dois sentidos e não prova que uma coisa causou a outra. <a href="../../eleicoes#base-eleitoral">Como funciona</a>.</p>

@@ -10,6 +10,7 @@ import zipfile
 
 import duckdb
 from _base import GOVERNOS, PAINEL
+from _base_eleitoral import base_de
 from _eleicoes import eleicoes_de
 from _emendas import emendas_de
 
@@ -46,6 +47,9 @@ for dep_id, emendas in emendas_de("camara").items():
 for dep_id, eleicoes in eleicoes_de().items():
     if dep_id in deputados:
         deputados[dep_id]["eleicoes"] = eleicoes
+for dep_id, base in base_de("camara").items():
+    if dep_id in deputados:
+        deputados[dep_id]["base"] = base
 
 saida = io.BytesIO()
 with zipfile.ZipFile(saida, "w", zipfile.ZIP_DEFLATED) as arquivo:

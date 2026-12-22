@@ -3,6 +3,7 @@
 import json
 import sys
 
+from _base_eleitoral import resumo
 from _eleicoes import resumo_pagina
 
-sys.stdout.write(json.dumps(resumo_pagina(), ensure_ascii=False, default=str))
+sys.stdout.write(json.dumps({**resumo_pagina(), "base": resumo()}, ensure_ascii=False, default=str))

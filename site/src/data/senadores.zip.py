@@ -7,6 +7,7 @@ import zipfile
 
 import duckdb
 from _base import GOVERNOS, PAINEL
+from _base_eleitoral import base_de
 from _emendas import emendas_de
 
 ordem = {p: i for i, (p,) in enumerate(duckdb.sql(
@@ -33,6 +34,9 @@ for sid, lista in duckdb.sql(f"""
 for sid, emendas in emendas_de("senado").items():
     if sid in senadores:
         senadores[sid]["emendas"] = emendas
+for sid, base in base_de("senado").items():
+    if sid in senadores:
+        senadores[sid]["base"] = base
 
 saida = io.BytesIO()
 with zipfile.ZipFile(saida, "w", zipfile.ZIP_DEFLATED) as arquivo:

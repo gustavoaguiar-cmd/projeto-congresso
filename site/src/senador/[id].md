@@ -8,6 +8,7 @@ import {listaVotacoes, tabelaParlamentares} from "../components/listas.js";
 import {barraFiltros, campoBusca} from "../components/filtros.js";
 import {resumoEmendas, reais} from "../components/emendas.js";
 import {compartilhar} from "../components/compartilhar.js";
+import {baseEleitoral} from "../components/base_eleitoral.js";
 const sen = FileAttachment(`../data/senadores/${observable.params.id}.json`).json();
 const votacoes = FileAttachment("../data/senado_votacoes.json").json();
 const resumo = FileAttachment("../data/resumo.json").json();
@@ -76,6 +77,16 @@ display(buscaDestino.length
 ```
 
 <p class="muted">Valor efetivamente pago (recebido pelo município, estado ou entidade), segundo o Portal da Transparência. "Emenda Pix" é a transferência especial, que cai direto no caixa do município ou do estado; "finalidade definida" vai para uma obra, serviço ou programa específico. Quando não há município, quem recebeu foi o próprio estado ou um órgão estadual. Quando o pagamento foi feito a quem opera ou executa a emenda (a Caixa e o Banco do Brasil, que repassam o dinheiro de convênios, um órgão federal ou uma empresa que vendeu um produto ou serviço), o endereço de quem recebeu não é onde o dinheiro foi aplicado: o município mostrado é o do convênio ou o indicado na própria emenda. A coluna "Quem recebeu" mostra quem foi pago.</p>
+
+<a id="base-eleitoral"></a>
+
+## Votos e emendas, município por município
+
+```js
+display(baseEleitoral(sen.base));
+```
+
+<p class="muted">Votos de cada município na eleição que deu o mandato, segundo o TSE; emendas individuais pagas a cada município do estado do começo do mandato até o último mês disponível, segundo o Portal da Transparência. Suplentes que assumiram a vaga não têm votos próprios: os votos são do titular da chapa. A tabela mostra os municípios onde teve mais votos e os que mais receberam emendas. A comparação é por município porque o Portal diz para qual cidade a emenda foi, nunca para qual bairro ou zona eleitoral. A relação vale nos dois sentidos (a emenda vai para onde há eleitores, e pode trazer eleitores) e não prova que uma coisa causou a outra. <a href="../eleicoes#base-eleitoral">Como funciona</a>.</p>
 
 ## Como votou, projeto por projeto
 
