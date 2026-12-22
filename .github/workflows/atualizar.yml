@@ -122,3 +122,16 @@ jobs:
     steps:
       - id: deploy
         uses: actions/deploy-pages@v4
+
+  # O GitHub desliga o agendamento de repositório público depois de 60 dias sem commit. A atualização diária não faz
+  # commit (os dados vão para o Hugging Face e o site), então cada execução agendada religa o próprio agendamento.
+  manter-agendamento:
+    needs: site
+    if: github.event_name == 'schedule'
+    runs-on: ubuntu-latest
+    permissions:
+      actions: write
+    steps:
+      - run: gh api -X PUT "repos/${{ github.repository }}/actions/workflows/atualizar.yml/enable"
+        env:
+          GH_TOKEN: ${{ github.token }}
